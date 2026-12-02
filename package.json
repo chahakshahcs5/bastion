@@ -1,0 +1,36 @@
+{
+  "name": "bastion-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.23.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @bastion/shared build && turbo run dev",
+    "dev:web": "pnpm --filter @bastion/shared build && pnpm --filter @bastion/web dev",
+    "dev:api": "pnpm --filter @bastion/shared build && pnpm --filter @bastion/api dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yml,yaml,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml,md,css}\"",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @bastion/api db:generate",
+    "db:migrate": "pnpm --filter @bastion/api db:migrate",
+    "db:seed": "pnpm --filter @bastion/api db:seed",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

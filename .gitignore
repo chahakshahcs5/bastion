@@ -1,0 +1,15 @@
+node_modules/
+.turbo/
+dist/
+build/
+dev-dist/
+coverage/
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
