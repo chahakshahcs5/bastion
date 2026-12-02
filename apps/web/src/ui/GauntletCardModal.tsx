@@ -53,8 +53,8 @@ export function GauntletCardModal({
             </h2>
           </div>
           <div className="font-mono text-xs text-zinc-400">
-            Owned Cards: <span className="text-amber-300 font-bold">{totalOwned}</span> ·
-            Press [1] [2] [3] or Click
+            Owned Cards: <span className="text-amber-300 font-bold">{totalOwned}</span> · Press [1]
+            [2] [3] or Click
           </div>
         </div>
 

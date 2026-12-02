@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import { disposeObjectSafe } from '../assetSystem/AssetManager';
 import { getPlayerModelById } from '../data/PlayerModels';
 import { getWeaponById } from '../data/WeaponsCatalog';
-import type {
-  LiveRoomState,
-  RemoteRoomPlayer,
-} from '../multiplayer/MultiplayerClient';
+import type { LiveRoomState, RemoteRoomPlayer } from '../multiplayer/MultiplayerClient';
 import type { RadarBlip, Vec3Tuple } from '../types/game';
 import { angleDiff, clamp, dist3D, rayIntersectsAABB } from '../utils/MathUtils';
 
@@ -168,12 +165,8 @@ export class RemotePlayerManager {
     const hpRatio = clamp(st.hp / Math.max(1, st.maxHp || 100), 0, 1);
     entry.hpBarFill.scale.x = Math.max(0.001, hpRatio);
     entry.hpBarFill.position.x = -(1 - hpRatio) * 0.4;
-    entry.beaconMat.color.setHex(
-      st.downed ? 0xf59e0b : isPvp ? 0xef4444 : 0x34d399,
-    );
-    entry.hpBarMat.color.setHex(
-      st.downed ? 0xf59e0b : isPvp ? 0xef4444 : 0x38bdf8,
-    );
+    entry.beaconMat.color.setHex(st.downed ? 0xf59e0b : isPvp ? 0xef4444 : 0x34d399);
+    entry.hpBarMat.color.setHex(st.downed ? 0xf59e0b : isPvp ? 0xef4444 : 0x38bdf8);
     entry.group.visible = st.alive;
   }
 
@@ -194,7 +187,8 @@ export class RemotePlayerManager {
       entry.gunPivot.rotation.x = clamp(entry.state.pitch, -1.2, 1.2);
 
       const targetScaleY = entry.state.downed ? 0.52 : entry.state.crouching ? 0.68 : 1.0;
-      entry.bodyGroup.scale.y += (targetScaleY - entry.bodyGroup.scale.y) * Math.min(1, realDt * 12);
+      entry.bodyGroup.scale.y +=
+        (targetScaleY - entry.bodyGroup.scale.y) * Math.min(1, realDt * 12);
 
       if (cameraPos) {
         const dx = cameraPos.x - entry.group.position.x;
@@ -375,8 +369,7 @@ export class RemotePlayerManager {
       if (!entry.state.alive) continue;
       if (this.isPvpRoom) {
         const recentlyFired = now - entry.lastFiredMs < 2600;
-        const close =
-          playerPos !== undefined && dist3D(playerPos, entry.group.position) <= 14.0;
+        const close = playerPos !== undefined && dist3D(playerPos, entry.group.position) <= 14.0;
         if (!uavActive && !recentlyFired && !close) {
           continue;
         }

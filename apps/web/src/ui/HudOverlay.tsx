@@ -49,9 +49,7 @@ export function HudOverlay(props: HudOverlayProps) {
   const isOpticalScopeActive =
     isFullOpticalScope(hud.scopeType, hud.activeZoomIndex) && hud.adsFactor > 0.72;
   const isReflexAdsActive = !isOpticalScopeActive && hud.adsFactor > 0.25;
-  const reflexAdsAlpha = isReflexAdsActive
-    ? Math.min(1, (hud.adsFactor - 0.25) / 0.55)
-    : 0;
+  const reflexAdsAlpha = isReflexAdsActive ? Math.min(1, (hud.adsFactor - 0.25) / 0.55) : 0;
 
   const stanceLabel = hud.isDowned
     ? 'DOWNED'

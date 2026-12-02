@@ -21,7 +21,10 @@ export interface OperatorAbilityRuntime {
   maxDurationSec: number;
 }
 
-export function createAbilityRuntime(operatorId: string, initialCharge = 50): OperatorAbilityRuntime {
+export function createAbilityRuntime(
+  operatorId: string,
+  initialCharge = 50,
+): OperatorAbilityRuntime {
   const def = getOperatorAbility(operatorId);
   return {
     operatorId,
@@ -43,9 +46,10 @@ export function addAbilityCharge(
   };
 }
 
-export function tryActivateAbility(
-  rt: OperatorAbilityRuntime,
-): { activated: boolean; next: OperatorAbilityRuntime } {
+export function tryActivateAbility(rt: OperatorAbilityRuntime): {
+  activated: boolean;
+  next: OperatorAbilityRuntime;
+} {
   if (rt.charge < 100 || rt.activeRemainingSec > 0) {
     return { activated: false, next: rt };
   }
@@ -257,10 +261,7 @@ export interface BossArmorPlateState {
   halfExtents: Vec3Tuple;
 }
 
-export function createBossArmorPlates(
-  worldId: WorldId,
-  levelScale = 1.0,
-): BossArmorPlateState[] {
+export function createBossArmorPlates(worldId: WorldId, levelScale = 1.0): BossArmorPlateState[] {
   const def = getBiomeBossDefinition(worldId);
   const plateHp = Math.round(240 * levelScale);
   return [
@@ -443,8 +444,7 @@ export function stepVehicleKinematics(
   const maxRev = -6.5;
   const accel = throttle !== 0 ? 18.0 : 12.0;
   const targetSpeed = throttle > 0 ? throttle * maxFwd : throttle * Math.abs(maxRev);
-  const nextSpeed =
-    speed + clamp(targetSpeed - speed, -accel * dt, accel * dt);
+  const nextSpeed = speed + clamp(targetSpeed - speed, -accel * dt, accel * dt);
 
   const steerSign = nextSpeed >= -0.2 ? 1 : -1;
   const turnSpeed = Math.abs(nextSpeed) > 0.35 ? 1.85 : 1.05;

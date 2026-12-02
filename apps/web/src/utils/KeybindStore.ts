@@ -16,8 +16,9 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   leanRight: 'KeyX',
   zoomCycle: 'KeyQ',
   buyAmmo: 'KeyU',
-  cameraToggle: 'KeyV',
+  cameraToggle: 'Backslash',
   armory: 'KeyB',
+  operatorAbility: 'KeyV',
 };
 
 export interface KeybindMeta {
@@ -43,6 +44,7 @@ export const KEYBIND_LABELS: KeybindMeta[] = [
   { action: 'buyAmmo', label: 'Quick Buy Ammo' },
   { action: 'cameraToggle', label: 'Toggle FPS / TPS' },
   { action: 'armory', label: 'Open Armory' },
+  { action: 'operatorAbility', label: 'Operator Ultimate' },
 ];
 
 export interface ControllerPresetMeta {
@@ -90,6 +92,8 @@ export function formatKeyCode(code: string): string {
       return 'L-ALT';
     case 'Tab':
       return 'TAB';
+    case 'Backslash':
+      return '\\';
     case 'ArrowUp':
       return 'UP';
     case 'ArrowDown':
@@ -103,12 +107,19 @@ export function formatKeyCode(code: string): string {
   }
 }
 
-export function sanitizeKeybinds(raw: Partial<Record<KeybindAction, unknown>> | null | undefined): KeybindMap {
+export function sanitizeKeybinds(
+  raw: Partial<Record<KeybindAction, unknown>> | null | undefined,
+): KeybindMap {
   const result: KeybindMap = { ...DEFAULT_KEYBINDS };
   if (!raw || typeof raw !== 'object') return result;
   for (const key of Object.keys(DEFAULT_KEYBINDS) as KeybindAction[]) {
     const val = raw[key];
-    if (typeof val === 'string' && val.length >= 2 && val.length <= 24 && /^[A-Za-z0-9]+$/.test(val)) {
+    if (
+      typeof val === 'string' &&
+      val.length >= 2 &&
+      val.length <= 24 &&
+      /^[A-Za-z0-9]+$/.test(val)
+    ) {
       result[key] = val;
     }
   }

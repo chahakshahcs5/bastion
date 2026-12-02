@@ -26,6 +26,7 @@ export const WORLD_IDS = [
 ] as const;
 
 export const MAX_PLAYERS_PER_ROOM = 8;
+export const MAX_MULTIPLAYER_ROOMS = 200;
 export const PVP_TARGET_KILLS = 10;
 export const WS_MAX_PAYLOAD_BYTES = 64 * 1024;
 export const WS_RECONNECT_GRACE_MS = 10_000;

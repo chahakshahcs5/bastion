@@ -1,11 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  applyBrainDamage,
-  createEnemyBrain,
-  stepEnemyFSM,
-  stunEnemyBrain,
-} from './EnemyFSM';
+import { applyBrainDamage, createEnemyBrain, stepEnemyFSM, stunEnemyBrain } from './EnemyFSM';
 
 test('patrolling enemy detects player with line of sight and enters ALERT then CHASE', () => {
   const brain = createEnemyBrain('e1', 'trooper', { x: 0, y: 0, z: 0 }, 0, [

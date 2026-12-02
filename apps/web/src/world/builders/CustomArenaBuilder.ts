@@ -166,9 +166,30 @@ export function buildCustomArenaWorld(
       { position: { x: 0, y: 0, z: -16 }, yaw: 0, archetype: 'heavy', routeId: 'forge_def_3' },
     );
     patrolRoutes.push(
-      { id: 'forge_def_1', archetype: 'trooper', waypoints: [{ x: -10, y: 0, z: -12 }, { x: -4, y: 0, z: -4 }] },
-      { id: 'forge_def_2', archetype: 'rusher', waypoints: [{ x: 10, y: 0, z: -12 }, { x: 4, y: 0, z: -4 }] },
-      { id: 'forge_def_3', archetype: 'heavy', waypoints: [{ x: 0, y: 0, z: -16 }, { x: 0, y: 0, z: -6 }] },
+      {
+        id: 'forge_def_1',
+        archetype: 'trooper',
+        waypoints: [
+          { x: -10, y: 0, z: -12 },
+          { x: -4, y: 0, z: -4 },
+        ],
+      },
+      {
+        id: 'forge_def_2',
+        archetype: 'rusher',
+        waypoints: [
+          { x: 10, y: 0, z: -12 },
+          { x: 4, y: 0, z: -4 },
+        ],
+      },
+      {
+        id: 'forge_def_3',
+        archetype: 'heavy',
+        waypoints: [
+          { x: 0, y: 0, z: -16 },
+          { x: 0, y: 0, z: -6 },
+        ],
+      },
     );
   }
 

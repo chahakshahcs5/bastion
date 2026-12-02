@@ -37,13 +37,13 @@ export function StoreThrowablesTab({
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-lg font-bold text-zinc-100">{th.name}</h3>
-                <span className="font-mono text-xs text-amber-400 font-bold">
-                  ${th.price} each
-                </span>
+                <span className="font-mono text-xs text-amber-400 font-bold">${th.price} each</span>
               </div>
               <p className="text-xs text-zinc-400 mt-1">{th.description}</p>
               <div className="mt-3 flex items-center gap-4 font-mono text-xs text-zinc-300">
-                <span>CARRY: {count} / {th.maxCarry}</span>
+                <span>
+                  CARRY: {count} / {th.maxCarry}
+                </span>
                 <span>RADIUS: {th.radius}m</span>
                 <span>FUSE: {th.fuseTime}s</span>
               </div>

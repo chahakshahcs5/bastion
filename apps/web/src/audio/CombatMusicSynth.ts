@@ -82,7 +82,7 @@ export class CombatMusicSynth {
           : this.intensity === 'combat'
             ? 124
             : 102;
-    const sixteenthMs = Math.round((60_000 / bpm) / 4);
+    const sixteenthMs = Math.round(60_000 / bpm / 4);
     this.playStep(this.step);
     this.step = (this.step + 1) % 32;
     this.timer = window.setTimeout(() => this.scheduleNextTick(), sixteenthMs);
@@ -98,8 +98,7 @@ export class CombatMusicSynth {
     const bassNotesCalm = [73.42, 0, 0, 0, 73.42, 0, 87.31, 0];
     const bassNotesCombat = [73.42, 73.42, 0, 87.31, 73.42, 0, 65.41, 82.41];
     const bassNotesBoss = [55.0, 55.0, 58.27, 55.0, 65.41, 55.0, 49.0, 58.27];
-    const seq =
-      mode === 'boss' ? bassNotesBoss : mode === 'calm' ? bassNotesCalm : bassNotesCombat;
+    const seq = mode === 'boss' ? bassNotesBoss : mode === 'calm' ? bassNotesCalm : bassNotesCombat;
     const freq = seq[step % seq.length];
     if (freq > 0) {
       const osc = ctx.createOscillator();

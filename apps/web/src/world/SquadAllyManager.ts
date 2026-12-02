@@ -5,12 +5,7 @@ import {
   type SkinnedModelInstance,
 } from '../assetSystem/AssetManager';
 import { ASSET_MANIFEST } from '../assetSystem/AssetManifest';
-import type {
-  RadarBlip,
-  SquadAllyHudStatus,
-  SquadOrder,
-  Vec3Tuple,
-} from '../types/game';
+import type { RadarBlip, SquadAllyHudStatus, SquadOrder, Vec3Tuple } from '../types/game';
 import { clamp } from '../utils/MathUtils';
 import { computeSquadAllyTarget } from '../utils/TacticalSystemsLogic';
 
@@ -420,11 +415,7 @@ export class SquadAllyManager {
         onAllyReviveProgress(rate * dt, ally.callsign);
       } else if (bestEnemy) {
         ally.stateLabel =
-          activeOrder === 'flank'
-            ? 'FLANKING'
-            : activeOrder === 'hold'
-              ? 'HOLDING'
-              : 'ENGAGING';
+          activeOrder === 'flank' ? 'FLANKING' : activeOrder === 'hold' ? 'HOLDING' : 'ENGAGING';
       } else {
         ally.stateLabel = activeOrder.toUpperCase();
       }

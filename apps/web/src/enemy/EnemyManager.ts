@@ -494,10 +494,7 @@ export class EnemyManager {
         e.rig.root.position.y += (e.brain.position.y - e.rig.root.position.y) * alpha;
       }
 
-      const movedDist = Math.hypot(
-        e.rig.root.position.x - prevX,
-        e.rig.root.position.z - prevZ,
-      );
+      const movedDist = Math.hypot(e.rig.root.position.x - prevX, e.rig.root.position.z - prevZ);
       const approxSpeed = realDt > 0.001 ? movedDist / realDt : 0;
       e.rig.root.rotation.y += angleDiff(e.rig.root.rotation.y, e.brain.yaw) * alpha;
       e.rig.stunHalo.visible = e.brain.fsm === 'STUNNED' || e.slowTimer > 0;
@@ -548,7 +545,11 @@ export class EnemyManager {
     const charUrl = ASSET_MANIFEST.characters[charKey];
     void assetManager
       .instantiateSkinned(charUrl, {
-        targetHeight: cfg.isAerial ? 1.24 : archetype === 'heavy' || archetype === 'pyro' ? 2.02 : 1.84,
+        targetHeight: cfg.isAerial
+          ? 1.24
+          : archetype === 'heavy' || archetype === 'pyro'
+            ? 2.02
+            : 1.84,
         groundBottom: !cfg.isAerial,
         rotY: charKey === 'soldier' ? Math.PI : 0,
         tintHex: cfg.colors.armor,
@@ -670,7 +671,8 @@ export class EnemyManager {
     bodyPivot.add(proceduralBody);
     root.add(bodyPivot);
 
-    const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> = [];
+    const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> =
+      [];
     const regMesh = (geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh => {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = true;
@@ -812,7 +814,8 @@ export class EnemyManager {
     bodyPivot.add(proceduralBody);
     root.add(bodyPivot);
 
-    const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> = [];
+    const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> =
+      [];
     const regMesh = (geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh => {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = true;
@@ -843,10 +846,7 @@ export class EnemyManager {
     torso.position.set(0, 1.15, 0);
     proceduralBody.add(torso);
 
-    const chestPlate = regMesh(
-      new THREE.BoxGeometry(torsoW * 0.78, 0.34, 0.35),
-      mats.accent,
-    );
+    const chestPlate = regMesh(new THREE.BoxGeometry(torsoW * 0.78, 0.34, 0.35), mats.accent);
     chestPlate.position.set(0, 1.2, 0.02);
     proceduralBody.add(chestPlate);
 
@@ -1325,7 +1325,12 @@ export class EnemyManager {
       }
 
       // Spin drone rotors continuously & advance real skeletal animations
-      if (cfg.isAerial && e.rig.rotors.length > 0 && e.brain.fsm !== 'DEAD' && e.brain.fsm !== 'RESPAWN') {
+      if (
+        cfg.isAerial &&
+        e.rig.rotors.length > 0 &&
+        e.brain.fsm !== 'DEAD' &&
+        e.brain.fsm !== 'RESPAWN'
+      ) {
         for (const r of e.rig.rotors) r.rotation.y += realDt * 24;
       }
       if (e.rig.skinned && e.brain.fsm !== 'RESPAWN') {
@@ -1352,7 +1357,8 @@ export class EnemyManager {
       let targetSpreadPenalty = player.isSprinting ? 0.038 : player.horizontalSpeed > 2 ? 0.02 : 0;
 
       if (allowCombat && coopRemoteTargets && coopRemoteTargets.targets.length > 0) {
-        let bestTargetDist = playerAlive && !player.isDowned ? dist3D(enemyEye, playerEye) : Infinity;
+        let bestTargetDist =
+          playerAlive && !player.isDowned ? dist3D(enemyEye, playerEye) : Infinity;
         for (const rt of coopRemoteTargets.targets) {
           if (rt.downed) continue;
           const rtEye: Vec3Tuple = { x: rt.position.x, y: rt.position.y + 1.5, z: rt.position.z };
@@ -1454,7 +1460,9 @@ export class EnemyManager {
           y: e.brain.position.y + e.koVel.y * dt,
           z: clamp(e.brain.position.z + e.koVel.z * dt, -42, 42),
         };
-        const floorY = cfg.isAerial ? 0.35 : physics.sampleGroundHeight(nextPos.x, nextPos.z, e.brain.position.y);
+        const floorY = cfg.isAerial
+          ? 0.35
+          : physics.sampleGroundHeight(nextPos.x, nextPos.z, e.brain.position.y);
         if (nextPos.y <= floorY) {
           nextPos.y = floorY;
           if (Math.abs(e.koVel.y) > 1.2) {
@@ -1722,7 +1730,11 @@ export class EnemyManager {
 
     const cfg = ARCHETYPE_CONFIGS[e.brain.archetype];
     const spawnPos: Vec3Tuple = cfg.isAerial
-      ? { x: bestSpawn.position.x, y: Math.max(4.5, bestSpawn.position.y + 4.2), z: bestSpawn.position.z }
+      ? {
+          x: bestSpawn.position.x,
+          y: Math.max(4.5, bestSpawn.position.y + 4.2),
+          z: bestSpawn.position.z,
+        }
       : { ...bestSpawn.position };
 
     const route = bestSpawn.routeId ? this.patrolRoutes.get(bestSpawn.routeId) : undefined;

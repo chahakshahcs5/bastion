@@ -33,9 +33,7 @@ export function StoreWeaponsTab({
   onFeedback,
 }: StoreWeaponsTabProps) {
   const filteredWeapons =
-    catFilter === 'all'
-      ? WEAPONS_CATALOG
-      : WEAPONS_CATALOG.filter((w) => w.category === catFilter);
+    catFilter === 'all' ? WEAPONS_CATALOG : WEAPONS_CATALOG.filter((w) => w.category === catFilter);
 
   return (
     <div className="space-y-4">
@@ -97,9 +95,7 @@ export function StoreWeaponsTab({
                       {equippedSlots.length > 0 ? `Slot ${equippedSlots.join(',')}` : 'Owned'}
                     </span>
                   ) : (
-                    <span className="font-mono text-xs text-amber-400 font-bold">
-                      ${w.price}
-                    </span>
+                    <span className="font-mono text-xs text-amber-400 font-bold">${w.price}</span>
                   )}
                 </div>
                 <p className="text-xs text-zinc-400 mt-1.5 leading-snug">{w.description}</p>

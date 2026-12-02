@@ -234,7 +234,12 @@ export function decodePovHat(rawValue: number): {
   left: boolean;
   right: boolean;
 } {
-  if (!Number.isFinite(rawValue) || rawValue > 1.15 || rawValue < -1.15 || Math.abs(rawValue) < 0.04) {
+  if (
+    !Number.isFinite(rawValue) ||
+    rawValue > 1.15 ||
+    rawValue < -1.15 ||
+    Math.abs(rawValue) < 0.04
+  ) {
     return { up: false, down: false, left: false, right: false };
   }
   const near = (target: number) => Math.abs(rawValue - target) <= 0.13;
@@ -255,12 +260,22 @@ function getOrCreateBaseline(pad: Pick<Gamepad, 'index' | 'id' | 'axes' | 'mappi
         const raw = pad.axes[i];
         if (Number.isFinite(raw) && raw <= -0.96 && Math.abs(existing.axes[i]) < 0.05) {
           // Only mark as resting trigger if another stick axis isn't simultaneously pegged
-          if (i === 2 && pad.axes.length >= 6 && Number.isFinite(pad.axes[5]) && pad.axes[5] <= -0.9) {
+          if (
+            i === 2 &&
+            pad.axes.length >= 6 &&
+            Number.isFinite(pad.axes[5]) &&
+            pad.axes[5] <= -0.9
+          ) {
             existing.triggerAxes.add(2);
             existing.triggerAxes.add(5);
             existing.axes[2] = -1;
             existing.axes[5] = -1;
-          } else if (i === 3 && pad.axes.length >= 6 && Number.isFinite(pad.axes[4]) && pad.axes[4] <= -0.9) {
+          } else if (
+            i === 3 &&
+            pad.axes.length >= 6 &&
+            Number.isFinite(pad.axes[4]) &&
+            pad.axes[4] <= -0.9
+          ) {
             existing.triggerAxes.add(3);
             existing.triggerAxes.add(4);
             existing.axes[3] = -1;
@@ -317,7 +332,10 @@ function resolveAxisLayout(
   const idLower = (pad.id ?? '').toLowerCase();
   if (
     pad.axes.length >= 6 &&
-    (idLower.includes('x-box') || idLower.includes('xbox') || idLower.includes('045e') || idLower.includes('xinput'))
+    (idLower.includes('x-box') ||
+      idLower.includes('xbox') ||
+      idLower.includes('045e') ||
+      idLower.includes('xinput'))
   ) {
     return 'hid_34';
   }
@@ -1036,8 +1054,14 @@ export class GamepadManager {
       if (custom) return evaluateBindingSource(pad, custom) > 0.25;
       return fallback;
     };
-    this.prevActionState.fire = checkSilent('fire', norm.rightTrigger > 0.25 || Boolean(norm.buttons[7]));
-    this.prevActionState.ads = checkSilent('ads', norm.leftTrigger > 0.25 || Boolean(norm.buttons[6]));
+    this.prevActionState.fire = checkSilent(
+      'fire',
+      norm.rightTrigger > 0.25 || Boolean(norm.buttons[7]),
+    );
+    this.prevActionState.ads = checkSilent(
+      'ads',
+      norm.leftTrigger > 0.25 || Boolean(norm.buttons[6]),
+    );
     this.prevActionState.jump = checkSilent('jump', Boolean(norm.buttons[0]));
     this.prevActionState.crouch = checkSilent('crouch', Boolean(norm.buttons[1]));
     this.prevActionState.reload = checkSilent('reload', Boolean(norm.buttons[2]));

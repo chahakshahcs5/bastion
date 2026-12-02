@@ -22,10 +22,7 @@ import { StorePreviewCanvas } from './StorePreviewCanvas';
 import { StoreGearTab } from './store/StoreGearTab';
 import { StoreGunsmithTab, type AttachmentPreviewState } from './store/StoreGunsmithTab';
 import { StoreLoadoutsTab } from './store/StoreLoadoutsTab';
-import {
-  StoreOperatorsTab,
-  StoreThrowablesTab,
-} from './store/StoreThrowablesAndOperatorsTabs';
+import { StoreOperatorsTab, StoreThrowablesTab } from './store/StoreThrowablesAndOperatorsTabs';
 import { StoreWeaponsTab } from './store/StoreWeaponsTab';
 
 interface StoreModalProps {
@@ -100,7 +97,10 @@ export function StoreModal({
 
   const activeWeaponDef = getWeaponById(activeWeaponId || progression.loadout[0] || 'm41_carbine');
   const previewWeaponDef = getWeaponById(previewWeaponId);
-  const previewWeaponCustom = getWeaponCustomization(progression.weaponConfigs, previewWeaponDef.id);
+  const previewWeaponCustom = getWeaponCustomization(
+    progression.weaponConfigs,
+    previewWeaponDef.id,
+  );
   const previewThrowableDef =
     THROWABLES_CATALOG.find((t) => t.id === previewThrowable) ?? THROWABLES_CATALOG[0];
   const previewOperatorDef =
@@ -201,7 +201,10 @@ export function StoreModal({
             {progression.loadout.map((wId, idx) => {
               const w = WEAPONS_CATALOG.find((item) => item.id === wId);
               return (
-                <span key={idx} className="px-2 py-0.5 bg-zinc-900 border border-zinc-700 text-zinc-100">
+                <span
+                  key={idx}
+                  className="px-2 py-0.5 bg-zinc-900 border border-zinc-700 text-zinc-100"
+                >
                   [{idx + 1}] {w?.name ?? wId}
                 </span>
               );
@@ -210,13 +213,17 @@ export function StoreModal({
           <div className="text-zinc-400 whitespace-nowrap shrink-0">
             Operator:{' '}
             <span className="text-amber-400 font-semibold">
-              {PLAYER_MODELS.find((o) => o.id === progression.equippedOperatorId)?.name ?? 'Vanguard'}
+              {PLAYER_MODELS.find((o) => o.id === progression.equippedOperatorId)?.name ??
+                'Vanguard'}
             </span>
           </div>
         </div>
 
         {/* Pinned 3D Showroom Stage */}
-        {(tab === 'weapons' || tab === 'customize' || tab === 'throwables' || tab === 'operators') && (
+        {(tab === 'weapons' ||
+          tab === 'customize' ||
+          tab === 'throwables' ||
+          tab === 'operators') && (
           <div className="px-2 py-2 sm:px-6 sm:pt-3 sm:pb-2 bg-zinc-950 border-b border-zinc-800 shrink-0">
             {tab === 'weapons' && (
               <StorePreviewCanvas

@@ -46,10 +46,7 @@ export function computeDamageWithFalloff(
   );
 }
 
-export function computePenetrationDamage(
-  rawDamage: number,
-  penetrationPower = 0.62,
-): number {
+export function computePenetrationDamage(rawDamage: number, penetrationPower = 0.62): number {
   const factor = clamp(penetrationPower, 0.25, 0.85);
   return Math.max(1, Math.round(rawDamage * factor));
 }
@@ -98,7 +95,11 @@ export function computeAccuracyPercent(shotsFired: number, shotsHit: number): nu
   return Math.round(clamp((shotsHit / shotsFired) * 100, 0, 100));
 }
 
-export function getGunGameWeaponId(kills: number): { weaponId: string; step: number; total: number } {
+export function getGunGameWeaponId(kills: number): {
+  weaponId: string;
+  step: number;
+  total: number;
+} {
   const step = Math.min(GUN_GAME_LADDER.length - 1, Math.floor(Math.max(0, kills) / 2));
   return {
     weaponId: GUN_GAME_LADDER[step],
@@ -165,7 +166,10 @@ export function evaluateMatchOutcome(
     return 'ongoing';
   }
   if (modeId === 'last_standing') {
-    if (kills >= targetKills || (typeof extra?.aliveEnemies === 'number' && extra.aliveEnemies <= 0 && kills > 0)) {
+    if (
+      kills >= targetKills ||
+      (typeof extra?.aliveEnemies === 'number' && extra.aliveEnemies <= 0 && kills > 0)
+    ) {
       return 'victory';
     }
     return 'ongoing';
@@ -228,9 +232,7 @@ export function sanitizeSettings(raw: Partial<GameSettings>): GameSettings {
       0.2,
       2.5,
     ),
-    fov: Math.round(
-      clamp(typeof raw.fov === 'number' ? raw.fov : DEFAULT_SETTINGS.fov, 65, 105),
-    ),
+    fov: Math.round(clamp(typeof raw.fov === 'number' ? raw.fov : DEFAULT_SETTINGS.fov, 65, 105)),
     masterVolume: clamp(
       typeof raw.masterVolume === 'number' ? raw.masterVolume : DEFAULT_SETTINGS.masterVolume,
       0,

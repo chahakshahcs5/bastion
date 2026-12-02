@@ -15,11 +15,7 @@ export function HudCenterReticle({
 }: HudCenterReticleProps) {
   const spread = hud.crosshairSpread;
   const hitColor =
-    hud.hitMarkerType === 'kill'
-      ? '#ef4444'
-      : hud.hitMarkerType === 'head'
-        ? '#f59e0b'
-        : '#f8fafc';
+    hud.hitMarkerType === 'kill' ? '#ef4444' : hud.hitMarkerType === 'head' ? '#f59e0b' : '#f8fafc';
 
   return (
     <>
@@ -91,10 +87,26 @@ export function HudCenterReticle({
             )}
             {hud.scopeType === 'reddot' && (
               <g fill="none">
-                <path d="M 33 39 L 33 33 L 39 33" stroke="rgba(248,250,252,0.55)" strokeWidth="1.3" />
-                <path d="M 63 39 L 63 33 L 57 33" stroke="rgba(248,250,252,0.55)" strokeWidth="1.3" />
-                <path d="M 33 57 L 33 63 L 39 63" stroke="rgba(248,250,252,0.55)" strokeWidth="1.3" />
-                <path d="M 63 57 L 63 63 L 57 63" stroke="rgba(248,250,252,0.55)" strokeWidth="1.3" />
+                <path
+                  d="M 33 39 L 33 33 L 39 33"
+                  stroke="rgba(248,250,252,0.55)"
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M 63 39 L 63 33 L 57 33"
+                  stroke="rgba(248,250,252,0.55)"
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M 33 57 L 33 63 L 39 63"
+                  stroke="rgba(248,250,252,0.55)"
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M 63 57 L 63 63 L 57 63"
+                  stroke="rgba(248,250,252,0.55)"
+                  strokeWidth="1.3"
+                />
                 <circle cx="48" cy="48" r="3.4" fill="rgba(239,68,68,0.28)" />
                 <circle cx="48" cy="48" r="2.1" fill="#ef4444" />
               </g>
@@ -109,7 +121,8 @@ export function HudCenterReticle({
             )}
           </svg>
           <div className="absolute left-full top-1/2 translate-x-1 translate-y-2 px-1.5 py-0.5 bg-zinc-950/75 border border-zinc-700/70 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300 whitespace-nowrap">
-            {hud.zoomFovMult.toFixed(1)}x {hud.scopeType === 'iron' ? 'ADS' : hud.scopeType.toUpperCase()}
+            {hud.zoomFovMult.toFixed(1)}x{' '}
+            {hud.scopeType === 'iron' ? 'ADS' : hud.scopeType.toUpperCase()}
           </div>
         </div>
       )}
@@ -173,7 +186,9 @@ export function HudCenterReticle({
               hud.beamHeat.overheated ? 'text-red-400' : 'text-cyan-300'
             }`}
           >
-            {hud.beamHeat.overheated ? 'THERMAL OVERHEAT — VENTING' : `PLASMA CORE ${hud.beamHeat.heatPct}%`}
+            {hud.beamHeat.overheated
+              ? 'THERMAL OVERHEAT — VENTING'
+              : `PLASMA CORE ${hud.beamHeat.heatPct}%`}
           </div>
           <div className="w-28 h-1.5 bg-zinc-900 border border-zinc-700">
             <div
@@ -232,36 +247,39 @@ export function HudCenterReticle({
       )}
 
       {/* Contextual Interaction / Rear Takedown Prompt */}
-      {hud.interactionPrompt && !(hud.objective.kind === 'defusal' && hud.objective.inDefuseZone) && (
-        <div
-          className={`absolute left-1/2 top-1/2 translate-y-16 -translate-x-1/2 px-3.5 py-1.5 border font-mono text-[11px] font-bold uppercase tracking-wider text-center whitespace-nowrap ${
-            hud.stealth?.takedownTargetAvailable
-              ? 'bg-emerald-950/92 border-emerald-400 text-emerald-200'
-              : 'bg-zinc-950/92 border-amber-400/80 text-amber-200'
-          }`}
-          data-testid="hud-interaction-prompt"
-        >
-          {hud.interactionPrompt}
-        </div>
-      )}
+      {hud.interactionPrompt &&
+        !(hud.objective.kind === 'defusal' && hud.objective.inDefuseZone) && (
+          <div
+            className={`absolute left-1/2 top-1/2 translate-y-16 -translate-x-1/2 px-3.5 py-1.5 border font-mono text-[11px] font-bold uppercase tracking-wider text-center whitespace-nowrap ${
+              hud.stealth?.takedownTargetAvailable
+                ? 'bg-emerald-950/92 border-emerald-400 text-emerald-200'
+                : 'bg-zinc-950/92 border-amber-400/80 text-amber-200'
+            }`}
+            data-testid="hud-interaction-prompt"
+          >
+            {hud.interactionPrompt}
+          </div>
+        )}
 
       {/* Bomb Defusal Channel Prompt */}
-      {hud.objective.kind === 'defusal' && !hud.objective.bombDefused && hud.objective.inDefuseZone && (
-        <div
-          className="absolute left-1/2 top-1/2 translate-y-16 -translate-x-1/2 w-56 px-3 py-2 bg-zinc-950/92 border border-sky-400/80 text-center"
-          data-testid="defuse-prompt"
-        >
-          <div className="font-mono text-[11px] font-bold uppercase text-sky-300">
-            {hud.objective.defuseProgress > 0 ? 'DEFUSING C4...' : 'HOLD [E] TO DEFUSE C4'}
+      {hud.objective.kind === 'defusal' &&
+        !hud.objective.bombDefused &&
+        hud.objective.inDefuseZone && (
+          <div
+            className="absolute left-1/2 top-1/2 translate-y-16 -translate-x-1/2 w-56 px-3 py-2 bg-zinc-950/92 border border-sky-400/80 text-center"
+            data-testid="defuse-prompt"
+          >
+            <div className="font-mono text-[11px] font-bold uppercase text-sky-300">
+              {hud.objective.defuseProgress > 0 ? 'DEFUSING C4...' : 'HOLD [E] TO DEFUSE C4'}
+            </div>
+            <div className="w-full h-2 bg-zinc-900 border border-zinc-700 mt-1.5">
+              <div
+                className="h-full bg-sky-400"
+                style={{ width: `${Math.round(hud.objective.defuseProgress * 100)}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-zinc-900 border border-zinc-700 mt-1.5">
-            <div
-              className="h-full bg-sky-400"
-              style={{ width: `${Math.round(hud.objective.defuseProgress * 100)}%` }}
-            />
-          </div>
-        </div>
-      )}
+        )}
 
       {/* Active Pilotable Vehicle Hull & Speed Bar / Mounted Minigun Heat Gauge */}
       {hud.vehicle?.active && (
@@ -282,7 +300,9 @@ export function HudCenterReticle({
             />
           </div>
           <div className="flex justify-between font-mono text-[9px] text-zinc-400 uppercase">
-            <span>HULL {hud.vehicle.hullHp}/{hud.vehicle.maxHullHp}</span>
+            <span>
+              HULL {hud.vehicle.hullHp}/{hud.vehicle.maxHullHp}
+            </span>
             <span>WASD DRIVE · LMB CANNON · [E] EXIT</span>
           </div>
         </div>

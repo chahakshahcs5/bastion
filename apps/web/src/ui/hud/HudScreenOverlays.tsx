@@ -35,9 +35,7 @@ export function HudScreenOverlays({
         >
           <div
             className={`w-3.5 h-3.5 rotate-45 border-2 ${
-              m.isBoss
-                ? 'border-amber-300 bg-red-600/60'
-                : 'border-red-400 bg-red-500/25'
+              m.isBoss ? 'border-amber-300 bg-red-600/60' : 'border-red-400 bg-red-500/25'
             }`}
           />
           <span className="mt-1 px-1 bg-zinc-950/85 font-mono text-[9px] text-red-300 leading-tight">
@@ -128,7 +126,8 @@ export function HudScreenOverlays({
                 FINAL KILLCAM · 0.28x
               </span>
               <span className="text-xs font-bold text-amber-300 uppercase">
-                {hud.finalKillcam.attackerName} → {hud.finalKillcam.victimName} ({hud.finalKillcam.weaponName}
+                {hud.finalKillcam.attackerName} → {hud.finalKillcam.victimName} (
+                {hud.finalKillcam.weaponName}
                 {hud.finalKillcam.isHeadshot ? ' · HEADSHOT' : ''})
               </span>
             </div>
@@ -151,8 +150,7 @@ export function HudScreenOverlays({
           className="absolute inset-0 pointer-events-none"
           data-testid="hud-downed-overlay"
           style={{
-            background:
-              'radial-gradient(circle, rgba(220,38,38,0) 40%, rgba(185,28,28,0.68) 100%)',
+            background: 'radial-gradient(circle, rgba(220,38,38,0) 40%, rgba(185,28,28,0.68) 100%)',
           }}
         >
           <div className="absolute bottom-28 left-1/2 -translate-x-1/2 w-80 px-4 py-3 bg-zinc-950/95 border-2 border-red-500 text-center space-y-1.5">
@@ -182,8 +180,7 @@ export function HudScreenOverlays({
           className="absolute inset-0"
           style={{
             opacity: hud.damageFlash * 0.75,
-            background:
-              'radial-gradient(circle, rgba(220,38,38,0) 48%, rgba(220,38,38,0.58) 100%)',
+            background: 'radial-gradient(circle, rgba(220,38,38,0) 48%, rgba(220,38,38,0.58) 100%)',
           }}
         />
       )}
@@ -212,7 +209,11 @@ export function HudScreenOverlays({
                   ? 'bg-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.9)]'
                   : 'bg-amber-300/90 shadow-[0_0_6px_rgba(252,211,77,0.7)]';
             const widthClass =
-              cue.kind === 'grenade' ? 'w-11 h-1.5' : cue.kind === 'gunfire' ? 'w-9 h-1' : 'w-6 h-1';
+              cue.kind === 'grenade'
+                ? 'w-11 h-1.5'
+                : cue.kind === 'gunfire'
+                  ? 'w-9 h-1'
+                  : 'w-6 h-1';
             return (
               <div
                 key={cue.id}

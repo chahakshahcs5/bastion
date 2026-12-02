@@ -22,16 +22,25 @@ test('isFullOpticalScope matches hybrid step 0 to reflex ADS and step > 0 to ful
 test('non-scope ADS viewmodel top remains safely below camera optical center line', () => {
   // Rifle with holo/reddot optic GLB (~+0.125 top offset) must stay well below y = 0
   const rifleHolo = computeAdsViewmodelPose('assault', 'holo', 0);
-  assert.ok(rifleHolo.y + 0.125 < -0.09, `Expected holo rifle top below -0.09, got ${rifleHolo.y + 0.125}`);
+  assert.ok(
+    rifleHolo.y + 0.125 < -0.09,
+    `Expected holo rifle top below -0.09, got ${rifleHolo.y + 0.125}`,
+  );
   assert.ok(rifleHolo.z <= -0.45, 'Rifle should sit forward enough to avoid FOV blowup');
 
   // Iron-sight shotgun (~+0.10 top offset) must stay cleanly below y = 0
   const shotgunIron = computeAdsViewmodelPose('shotgun', 'iron', 0);
-  assert.ok(shotgunIron.y + 0.1 < -0.09, `Expected iron shotgun top below -0.09, got ${shotgunIron.y + 0.1}`);
+  assert.ok(
+    shotgunIron.y + 0.1 < -0.09,
+    `Expected iron shotgun top below -0.09, got ${shotgunIron.y + 0.1}`,
+  );
 
   // Pistol (~+0.08 top offset) must stay cleanly below y = 0
   const pistolIron = computeAdsViewmodelPose('pistol', 'iron', 0);
-  assert.ok(pistolIron.y + 0.08 < -0.09, `Expected pistol top below -0.09, got ${pistolIron.y + 0.08}`);
+  assert.ok(
+    pistolIron.y + 0.08 < -0.09,
+    `Expected pistol top below -0.09, got ${pistolIron.y + 0.08}`,
+  );
 });
 
 test('computeEffectiveAdsZoom guarantees noticeable zoom even without scope while preserving sniper zoom', () => {

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { createApp } from './app.js';
-import { getEnv } from './config/env.js';
+import { getEnv, parseTrustProxy } from './config/env.js';
 import { createDatabase } from './db/index.js';
 import { runMigrations } from './db/migrate.js';
 import { seedLeaderboardIfEmpty } from './db/seed.js';
@@ -46,8 +46,10 @@ async function bootstrap(): Promise<void> {
     roomManager,
     security: {
       corsOrigin: env.CORS_ORIGIN,
+      trustProxy: parseTrustProxy(env.TRUST_PROXY),
       rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,
       rateLimitMax: env.RATE_LIMIT_MAX,
+      authRateLimitMax: env.AUTH_RATE_LIMIT_MAX,
       enableRateLimit: env.NODE_ENV !== 'test',
     },
   });
@@ -57,9 +59,7 @@ async function bootstrap(): Promise<void> {
 
   await new Promise<void>((resolve) => {
     httpServer.listen(env.PORT, env.HOST, () => {
-      console.log(
-        `BASTION API+WS listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`,
-      );
+      console.log(`BASTION API+WS listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`);
       resolve();
     });
   });
@@ -70,8 +70,16 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     console.log(`Received ${signal}, shutting down BASTION API gracefully...`);
     await gateway.close();
+    httpServer.closeIdleConnections?.();
+    const forceCloseTimer = setTimeout(() => {
+      httpServer.closeAllConnections?.();
+    }, 5_000);
+    forceCloseTimer.unref();
     await new Promise<void>((resolve) => {
-      httpServer.close(() => resolve());
+      httpServer.close(() => {
+        clearTimeout(forceCloseTimer);
+        resolve();
+      });
     });
     await dbConn.close();
     process.exit(0);

@@ -202,7 +202,11 @@ export class InteractiveArenaManager {
     ];
     for (const zDef of zipDefs) {
       const zg = new THREE.Group();
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
+      const postMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.7,
+        roughness: 0.4,
+      });
       const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
 
       for (const pt of [zDef.start, zDef.end]) {
@@ -618,12 +622,7 @@ export class InteractiveArenaManager {
       player.velocity = { x: 0, y: 0, z: 0 };
       this.turretHeadPivot.rotation.y = player.yaw;
 
-      const heatRes = stepTurretHeat(
-        this.turretHeat,
-        this.turretOverheated,
-        input.fireHeld,
-        dt,
-      );
+      const heatRes = stepTurretHeat(this.turretHeat, this.turretOverheated, input.fireHeld, dt);
       this.turretHeat = heatRes.heat;
       this.turretOverheated = heatRes.overheated;
 
@@ -704,10 +703,7 @@ export class InteractiveArenaManager {
 
     // 7. Contextual Proximity Interactions when on foot
     // Check Vehicle entry
-    if (
-      this.vehicleHullHp > 0 &&
-      dist3D(player.position, this.vehiclePos) <= 3.9
-    ) {
+    if (this.vehicleHullHp > 0 && dist3D(player.position, this.vehiclePos) <= 3.9) {
       this.interactionPrompt = `[E] PILOT ${this.vehicleName}`;
       if (input.interactJustPressed) {
         this.isDrivingVehicle = true;

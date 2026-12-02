@@ -1,15 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Copy,
-  Download,
-  Eraser,
-  Hammer,
-  Play,
-  Save,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+import { Copy, Download, Eraser, Hammer, Play, Save, Trash2, Upload, X } from 'lucide-react';
 import { WORLDS_CATALOG } from '../data/WorldsCatalog';
 import type { CustomArenaBlueprint, CustomArenaItemKind, WorldId } from '../types/game';
 import {
@@ -293,7 +283,8 @@ export function ArenaForgeModal({ onDeployArena, onClose }: ArenaForgeModalProps
                 Arena Forge // Sandbox Map Editor
               </h2>
               <p className="font-mono text-[10px] text-zinc-400 uppercase tracking-widest mt-0.5">
-                Paint 16×16 Tactical Cover, Breach Doors, Shield Generators & Jump Pads — Deploy Instantly in 3D
+                Paint 16×16 Tactical Cover, Breach Doors, Shield Generators & Jump Pads — Deploy
+                Instantly in 3D
               </p>
             </div>
           </div>
@@ -502,7 +493,8 @@ export function ArenaForgeModal({ onDeployArena, onClose }: ArenaForgeModalProps
             </div>
             {savedList.length === 0 ? (
               <div className="p-3 bg-zinc-900/70 border border-zinc-800 font-mono text-[10px] text-zinc-500 leading-relaxed">
-                No custom arenas saved yet. Click Save to store your map locally or export JSON to share.
+                No custom arenas saved yet. Click Save to store your map locally or export JSON to
+                share.
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -602,7 +594,8 @@ export function ArenaForgeModal({ onDeployArena, onClose }: ArenaForgeModalProps
         {/* Footer CTA */}
         <div className="px-4 py-3 bg-zinc-900 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div className="font-mono text-[11px] text-zinc-400">
-            Includes real PBR biome skybox, destructible concrete/wood/glass, breachable C4 doors & gravity jump pads.
+            Includes real PBR biome skybox, destructible concrete/wood/glass, breachable C4 doors &
+            gravity jump pads.
           </div>
           <button
             type="button"

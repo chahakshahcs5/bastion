@@ -21,10 +21,7 @@ import {
   getWeaponModelRotY,
   type WeaponAssetKey,
 } from '../assetSystem/AssetManifest';
-import {
-  CAMO_OPTIONS,
-  applyAttachmentsToWeapon,
-} from '../data/AttachmentsCatalog';
+import { CAMO_OPTIONS, applyAttachmentsToWeapon } from '../data/AttachmentsCatalog';
 import { getPlayerModelById } from '../data/PlayerModels';
 import { getWeaponById } from '../data/WeaponsCatalog';
 import type { ThrowableType, WeaponCustomization } from '../types/game';
@@ -166,10 +163,7 @@ function buildSoloAttachmentVisual(
       mountGlb(ASSET_MANIFEST.attachments.silencer, 0.56, 0x1c2128, 0.52);
     } else if (id === 'compensator') {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.11), steelTrim);
-      const collar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.068, 0.068, 0.14, 14),
-        steelDark,
-      );
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.14, 14), steelDark);
       collar.rotation.z = Math.PI / 2;
       collar.position.set(-0.2, 0, 0);
       group.add(body, collar);
@@ -179,15 +173,9 @@ function buildSoloAttachmentVisual(
         group.add(port);
       }
     } else {
-      const brake = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.064, 0.056, 0.28, 14),
-        steelTrim,
-      );
+      const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.056, 0.28, 14), steelTrim);
       brake.rotation.z = Math.PI / 2;
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.064, 0.012, 8, 16),
-        steelDark,
-      );
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 8, 16), steelDark);
       ring.rotation.y = Math.PI / 2;
       ring.position.set(0.08, 0, 0);
       group.add(brake, ring);
@@ -219,10 +207,7 @@ function buildSoloAttachmentVisual(
   } else if (slot === 'rail') {
     if (id === 'laser') {
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.11, 0.14), steelDark);
-      const turret = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.034, 0.034, 0.06, 12),
-        steelTrim,
-      );
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.06, 12), steelTrim);
       turret.rotation.z = Math.PI / 2;
       turret.position.set(0.15, 0.015, 0.025);
       const emitter = new THREE.Mesh(
@@ -388,6 +373,7 @@ export function StorePreviewCanvas({
     const container = containerRef.current;
     if (!container) return;
 
+    const dragState = dragRef.current;
     let disposed = false;
     const width = Math.max(260, container.clientWidth || 560);
     const height = Math.max(170, container.clientHeight || 220);
@@ -567,14 +553,13 @@ export function StorePreviewCanvas({
       renderFrame();
     };
     window.addEventListener('resize', onResize);
-    const resizeObs =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     resizeObs?.observe(container);
 
     return () => {
       disposed = true;
       stageRef.current = null;
-      dragRef.current.requestRender = null;
+      dragState.requestRender = null;
       window.removeEventListener('resize', onResize);
       resizeObs?.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
@@ -777,13 +762,19 @@ export function StorePreviewCanvas({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, weaponId, customSig, attachmentSlot, attachmentId, throwableType, operatorId, collapsed]);
+  }, [
+    mode,
+    weaponId,
+    customSig,
+    attachmentSlot,
+    attachmentId,
+    throwableType,
+    operatorId,
+    collapsed,
+  ]);
 
   const adjustZoom = (delta: number) => {
-    dragRef.current.zoomScale = Math.max(
-      0.62,
-      Math.min(1.65, dragRef.current.zoomScale + delta),
-    );
+    dragRef.current.zoomScale = Math.max(0.62, Math.min(1.65, dragRef.current.zoomScale + delta));
     dragRef.current.requestRender?.();
   };
 
@@ -812,10 +803,7 @@ export function StorePreviewCanvas({
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       const ratio = dist / Math.max(10, pinchStartDistRef.current);
-      dragRef.current.zoomScale = Math.max(
-        0.62,
-        Math.min(1.65, pinchStartZoomRef.current * ratio),
-      );
+      dragRef.current.zoomScale = Math.max(0.62, Math.min(1.65, pinchStartZoomRef.current * ratio));
       dragRef.current.requestRender?.();
       return;
     }

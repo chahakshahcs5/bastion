@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { createHealthController, type HealthDependencies } from '../controllers/health.controller.js';
+import {
+  createHealthController,
+  type HealthDependencies,
+} from '../controllers/health.controller.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 export function createHealthRouter(deps: HealthDependencies): Router {

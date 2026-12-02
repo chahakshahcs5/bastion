@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @layer base {
   :root {
@@ -45,11 +45,13 @@
 }
 
 .hud-text-shadow {
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.82), 0 0 2px rgba(0, 0, 0, 0.9);
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.82),
+    0 0 2px rgba(0, 0, 0, 0.9);
   paint-order: stroke fill;
 }
 
-[data-gamepad-focused="true"] {
+[data-gamepad-focused='true'] {
   outline: 2px solid #f59e0b !important;
   outline-offset: 2px !important;
   box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.28) !important;
@@ -123,5 +125,3 @@
     display: none !important;
   }
 }
-
-

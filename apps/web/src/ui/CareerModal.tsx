@@ -142,7 +142,11 @@ export function CareerModal({
     onUpdateCallsign(res.user.callsign);
     setCallsignInput(res.user.callsign);
     if (mode === 'register') {
-      await pushCloudSave(progression, career);
+      const syncedCareer: CareerBundle = {
+        ...career,
+        profile: { ...career.profile, callsign: res.user.callsign, updatedAt: Date.now() },
+      };
+      await pushCloudSave(progression, syncedCareer);
       flash(`Registered ${res.user.callsign} & backed up save to Server DB.`);
     } else {
       flash(`Signed in as ${res.user.callsign}. Use Pull or Push to sync.`);
@@ -238,8 +242,12 @@ export function CareerModal({
 
           <div className="flex items-center gap-2.5 lg:gap-4 shrink-0">
             <div className="text-right font-mono">
-              <div className="text-[9px] lg:text-[10px] text-zinc-400 uppercase modal-hide-short">Credits</div>
-              <div className="text-xs lg:text-sm font-bold text-amber-400">${credits.toLocaleString()} CR</div>
+              <div className="text-[9px] lg:text-[10px] text-zinc-400 uppercase modal-hide-short">
+                Credits
+              </div>
+              <div className="text-xs lg:text-sm font-bold text-amber-400">
+                ${credits.toLocaleString()} CR
+              </div>
             </div>
             <button
               type="button"
@@ -336,7 +344,9 @@ export function CareerModal({
                     </span>
                     <span className="text-zinc-300">
                       {rankInfo.currentXp.toLocaleString()}
-                      {rankInfo.nextRankXp ? ` / ${rankInfo.nextRankXp.toLocaleString()} XP` : ' XP (MAX)'}
+                      {rankInfo.nextRankXp
+                        ? ` / ${rankInfo.nextRankXp.toLocaleString()} XP`
+                        : ' XP (MAX)'}
                     </span>
                   </div>
                   <div className="w-full h-3 bg-zinc-950 border border-zinc-800 overflow-hidden">
@@ -346,7 +356,8 @@ export function CareerModal({
                     />
                   </div>
                   <div className="font-mono text-[10px] text-zinc-400">
-                    Earn XP from combat eliminations, headshots, TITAN-X Boss defeats, and Daily Contracts.
+                    Earn XP from combat eliminations, headshots, TITAN-X Boss defeats, and Daily
+                    Contracts.
                   </div>
                 </div>
               </div>
@@ -360,7 +371,10 @@ export function CareerModal({
                   { label: 'Gadget Kills', value: career.profile.totalGadgetKills },
                   { label: 'Bosses Slain', value: career.profile.totalBossesSlain },
                   { label: 'Cover Breached', value: career.profile.totalDestructiblesBroken },
-                  { label: 'Win Rate', value: `${winRate}% (${career.profile.totalWins}/${career.profile.totalMatches})` },
+                  {
+                    label: 'Win Rate',
+                    value: `${winRate}% (${career.profile.totalWins}/${career.profile.totalMatches})`,
+                  },
                   { label: 'Best Streak', value: career.profile.highestStreak },
                 ].map((stat) => (
                   <div key={stat.label} className="p-3 bg-zinc-900 border border-zinc-800">
@@ -386,7 +400,9 @@ export function CareerModal({
                     )}
                   </div>
                   <div className="font-mono text-[11px] text-zinc-400">
-                    Reach Rank 9 ({PRESTIGE_XP_REQUIREMENT.toLocaleString()} XP) to Enter Prestige: resets XP to Rank 1, grants +15% permanent Credit & XP boost, and awards +$500 CR while keeping all weapons, camos, and stars.
+                    Reach Rank 9 ({PRESTIGE_XP_REQUIREMENT.toLocaleString()} XP) to Enter Prestige:
+                    resets XP to Rank 1, grants +15% permanent Credit & XP boost, and awards +$500
+                    CR while keeping all weapons, camos, and stars.
                   </div>
                 </div>
                 <button
@@ -403,7 +419,9 @@ export function CareerModal({
                       : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
                   }`}
                 >
-                  {prestigeReady ? `Enter Prestige ${prestigeLevel + 1}` : `Requires ${PRESTIGE_XP_REQUIREMENT.toLocaleString()} XP`}
+                  {prestigeReady
+                    ? `Enter Prestige ${prestigeLevel + 1}`
+                    : `Requires ${PRESTIGE_XP_REQUIREMENT.toLocaleString()} XP`}
                 </button>
               </div>
 
@@ -468,7 +486,8 @@ export function CareerModal({
                 ) : (
                   <div className="space-y-2">
                     <div className="font-mono text-[11px] text-zinc-400">
-                      Optional account on the BASTION Express + PostgreSQL server to sync weapons, stars, and career across devices and post to the Global Leaderboard.
+                      Optional account on the BASTION Express + PostgreSQL server to sync weapons,
+                      stars, and career across devices and post to the Global Leaderboard.
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 font-mono text-xs">
                       <input
@@ -514,7 +533,8 @@ export function CareerModal({
               {/* Local DB Backup Export/Import */}
               <div className="p-4 bg-zinc-900/70 border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
                 <div className="font-mono text-xs text-zinc-400">
-                  Local IndexedDB Backup: export your career profile & leaderboard or restore from JSON.
+                  Local IndexedDB Backup: export your career profile & leaderboard or restore from
+                  JSON.
                 </div>
                 <div className="flex gap-2 font-mono text-xs">
                   <button
@@ -572,7 +592,9 @@ export function CareerModal({
                     >
                       <div className="flex-1 space-y-1.5">
                         <div className="flex items-center justify-between font-mono">
-                          <span className="text-sm font-bold text-zinc-100 uppercase">{c.title}</span>
+                          <span className="text-sm font-bold text-zinc-100 uppercase">
+                            {c.title}
+                          </span>
                           <span className="text-xs text-amber-400 font-bold">
                             +${c.rewardCredits} CR · +{c.rewardXp} XP
                           </span>
@@ -615,12 +637,18 @@ export function CareerModal({
 
               {/* Weekly Operations */}
               {(career.weeklyContracts?.length ?? 0) > 0 && (
-                <div className="space-y-2.5 pt-2 border-t border-zinc-800" data-testid="weekly-contracts-section">
+                <div
+                  className="space-y-2.5 pt-2 border-t border-zinc-800"
+                  data-testid="weekly-contracts-section"
+                >
                   <div className="font-mono text-xs text-sky-400 font-bold uppercase tracking-wider">
                     Weekly Operations ({career.weeklyContracts[0]?.dateKey}) · High-Payout Contracts
                   </div>
                   {career.weeklyContracts.map((c) => {
-                    const pct = Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100));
+                    const pct = Math.min(
+                      100,
+                      Math.round((c.progress / Math.max(1, c.target)) * 100),
+                    );
                     const ready = !c.claimed && c.progress >= c.target;
                     return (
                       <div
@@ -629,7 +657,9 @@ export function CareerModal({
                       >
                         <div className="flex-1 space-y-1.5">
                           <div className="flex items-center justify-between font-mono">
-                            <span className="text-sm font-bold text-zinc-100 uppercase">{c.title}</span>
+                            <span className="text-sm font-bold text-zinc-100 uppercase">
+                              {c.title}
+                            </span>
                             <span className="text-xs text-sky-300 font-bold">
                               +${c.rewardCredits} CR · +{c.rewardXp} XP
                             </span>
@@ -794,7 +824,10 @@ export function CareerModal({
               )}
 
               <div className="border border-zinc-800 overflow-x-auto">
-                <table className="w-full min-w-[460px] text-left font-mono text-xs" data-testid="leaderboard-table">
+                <table
+                  className="w-full min-w-[460px] text-left font-mono text-xs"
+                  data-testid="leaderboard-table"
+                >
                   <thead className="bg-zinc-900 text-zinc-400 uppercase text-[10px] border-b border-zinc-800">
                     <tr>
                       <th className="px-3 py-2.5">#</th>
@@ -810,7 +843,11 @@ export function CareerModal({
                       filteredBoard.slice(0, 15).map((entry, idx) => (
                         <tr
                           key={entry.id}
-                          className={entry.isSeeded ? 'bg-zinc-950 text-zinc-400' : 'bg-amber-500/8 text-zinc-100'}
+                          className={
+                            entry.isSeeded
+                              ? 'bg-zinc-950 text-zinc-400'
+                              : 'bg-amber-500/8 text-zinc-100'
+                          }
                         >
                           <td className="px-3 py-2 font-bold text-amber-400">{idx + 1}</td>
                           <td className="px-3 py-2 font-bold">
@@ -821,7 +858,9 @@ export function CareerModal({
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 uppercase text-[11px]">{entry.modeId.replace('_', ' ')}</td>
+                          <td className="px-3 py-2 uppercase text-[11px]">
+                            {entry.modeId.replace('_', ' ')}
+                          </td>
                           <td className="px-3 py-2">
                             {entry.kills} / {entry.headshots}
                           </td>
@@ -843,7 +882,9 @@ export function CareerModal({
                         return (
                           <tr
                             key={entry.id}
-                            className={isMine ? 'bg-sky-500/12 text-zinc-100' : 'bg-zinc-950 text-zinc-300'}
+                            className={
+                              isMine ? 'bg-sky-500/12 text-zinc-100' : 'bg-zinc-950 text-zinc-300'
+                            }
                           >
                             <td className="px-3 py-2 font-bold text-sky-400">{idx + 1}</td>
                             <td className="px-3 py-2 font-bold">
@@ -859,7 +900,9 @@ export function CareerModal({
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-2 uppercase text-[11px]">{entry.modeId.replace('_', ' ')}</td>
+                            <td className="px-3 py-2 uppercase text-[11px]">
+                              {entry.modeId.replace('_', ' ')}
+                            </td>
                             <td className="px-3 py-2">
                               {entry.kills} / {entry.headshots}
                             </td>

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  applyAttachmentsToWeapon,
-  DEFAULT_WEAPON_CUSTOMIZATION,
-} from '../data/AttachmentsCatalog';
+import { applyAttachmentsToWeapon, DEFAULT_WEAPON_CUSTOMIZATION } from '../data/AttachmentsCatalog';
 import { getWeaponById } from '../data/WeaponsCatalog';
 import {
   applyMatchToCareer,
@@ -167,8 +164,5 @@ test('LocalCareerDB pure career progression, daily contracts, achievements, and 
   const claimRes = claimDailyContract(matchRes.next, readyContract.id);
   assert.equal(claimRes.ok, true);
   assert.ok(claimRes.credits > 0);
-  assert.equal(
-    claimRes.next.contracts.find((c) => c.id === readyContract.id)?.claimed,
-    true,
-  );
+  assert.equal(claimRes.next.contracts.find((c) => c.id === readyContract.id)?.claimed, true);
 });

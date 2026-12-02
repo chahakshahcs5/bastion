@@ -279,7 +279,11 @@ export class VfxManager {
     p.material.color.setHex(colorHex);
     p.material.blending = THREE.AdditiveBlending;
     p.material.rotation = Math.random() * Math.PI * 2;
-    p.vel.set((Math.random() - 0.5) * 0.35, 0.25 + Math.random() * 0.25, (Math.random() - 0.5) * 0.35);
+    p.vel.set(
+      (Math.random() - 0.5) * 0.35,
+      0.25 + Math.random() * 0.25,
+      (Math.random() - 0.5) * 0.35,
+    );
     p.gravity = 0.6;
     p.life = 0;
     p.maxLife = 0.26;
@@ -314,23 +318,26 @@ export class VfxManager {
                 ? 11
                 : 8;
 
-    const primaryColor =
-      isEnergy
-        ? 0x38bdf8
-        : kind === 'headshot'
-          ? 0xfacc15
-          : isShotgun
-            ? 0xff7a29
-            : isSniper
-              ? 0xfff0b3
-              : kind === 'enemy'
-                ? 0xff4d2e
-                : 0xd0c7b8;
+    const primaryColor = isEnergy
+      ? 0x38bdf8
+      : kind === 'headshot'
+        ? 0xfacc15
+        : isShotgun
+          ? 0xff7a29
+          : isSniper
+            ? 0xfff0b3
+            : kind === 'enemy'
+              ? 0xff4d2e
+              : 0xd0c7b8;
 
     // Distinct expanding impact shockwave ring for headshots, energy weapons, and heavy snipers
     if (kind === 'headshot' || isEnergy || isSniper) {
       const sw = this.shockwaves.acquire();
-      sw.mesh.position.set(pos.x + normal.x * 0.04, pos.y + normal.y * 0.04, pos.z + normal.z * 0.04);
+      sw.mesh.position.set(
+        pos.x + normal.x * 0.04,
+        pos.y + normal.y * 0.04,
+        pos.z + normal.z * 0.04,
+      );
       sw.material.color.setHex(isEnergy ? 0x38bdf8 : kind === 'headshot' ? 0xfde047 : 0xffd27a);
       sw.life = 0;
       sw.maxLife = isEnergy ? 0.28 : 0.22;
@@ -578,7 +585,11 @@ export class VfxManager {
       p.material.rotation = Math.random() * Math.PI * 2;
       p.material.color.setHex(i % 2 === 0 ? 0x67e8f9 : 0xe0f2fe);
       p.material.blending = THREE.AdditiveBlending;
-      p.vel.set((Math.random() - 0.5) * 0.9, 1.1 + Math.random() * 1.4, (Math.random() - 0.5) * 0.9);
+      p.vel.set(
+        (Math.random() - 0.5) * 0.9,
+        1.1 + Math.random() * 1.4,
+        (Math.random() - 0.5) * 0.9,
+      );
       p.gravity = 0.4;
       p.life = 0;
       p.maxLife = 0.55 + Math.random() * 0.25;
@@ -672,7 +683,11 @@ export class VfxManager {
       p.material.rotation = Math.random() * Math.PI * 2;
       p.material.color.setHex(i % 2 === 0 ? 0xff7a1a : 0xffd15c);
       p.material.blending = THREE.AdditiveBlending;
-      p.vel.set((Math.random() - 0.5) * 1.4, 2.4 + Math.random() * 2.8, (Math.random() - 0.5) * 1.4);
+      p.vel.set(
+        (Math.random() - 0.5) * 1.4,
+        2.4 + Math.random() * 2.8,
+        (Math.random() - 0.5) * 1.4,
+      );
       p.gravity = 1.5;
       p.life = 0;
       p.maxLife = 0.45 + Math.random() * 0.25;
@@ -711,7 +726,11 @@ export class VfxManager {
       p.material.rotation = Math.random() * Math.PI * 2;
       p.material.color.setHex(0xb8afa2);
       p.material.blending = THREE.NormalBlending;
-      p.vel.set((Math.random() - 0.5) * 1.1, 0.7 + Math.random() * 0.8, (Math.random() - 0.5) * 1.1);
+      p.vel.set(
+        (Math.random() - 0.5) * 1.1,
+        0.7 + Math.random() * 0.8,
+        (Math.random() - 0.5) * 1.1,
+      );
       p.gravity = 2.5;
       p.life = 0;
       p.maxLife = 0.34;

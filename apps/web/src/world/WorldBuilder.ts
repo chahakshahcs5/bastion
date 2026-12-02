@@ -91,7 +91,7 @@ export function buildProceduralWorld(
     const { colliderSize, noCollider, pitchX = 0, rollZ = 0, ...modelOpts } = opts;
     if (!noCollider) {
       let sx = colliderSize?.[0] ?? 1.6;
-      let sy = colliderSize?.[1] ?? (modelOpts.targetHeight ?? 1.6);
+      let sy = colliderSize?.[1] ?? modelOpts.targetHeight ?? 1.6;
       let sz = colliderSize?.[2] ?? 1.6;
       if (!colliderSize) {
         if (url === ASSET_MANIFEST.props.rockA || url === ASSET_MANIFEST.props.rockB) {
@@ -379,7 +379,18 @@ export function buildProceduralWorld(
     const sx = alongX ? 3.2 : 0.76;
     const sz = alongX ? 0.76 : 3.2;
     addBox(cx, cy + 0.58, cz, sx, 1.16, sz, materials.hazardBarrier, 'cover', true, true);
-    addBox(cx, cy + 0.16, cz, sx + 0.14, 0.32, sz + 0.14, materials.concreteDark, null, false, true);
+    addBox(
+      cx,
+      cy + 0.16,
+      cz,
+      sx + 0.14,
+      0.32,
+      sz + 0.14,
+      materials.concreteDark,
+      null,
+      false,
+      true,
+    );
   };
 
   const addSupplyCrate = (cx: number, cy: number, cz: number, scale = 1): void => {
@@ -529,7 +540,9 @@ export function buildProceduralWorld(
       targetHeight: 8.5,
       colliderSize: [3.2, 8.0, 3.2],
     });
-    addPropModel(ASSET_MANIFEST.props.computerConsole, -20.5, 0.24, -7.8, 0, { targetHeight: 1.45 });
+    addPropModel(ASSET_MANIFEST.props.computerConsole, -20.5, 0.24, -7.8, 0, {
+      targetHeight: 1.45,
+    });
     addPropModel(ASSET_MANIFEST.props.computerConsole, 20.5, 0.24, -7.8, 0, { targetHeight: 1.45 });
 
     // Desert Flora (Cacti, Palm Trees, Sun-Bleached Dead Trees & Canyon Boulders)
@@ -694,8 +707,12 @@ export function buildProceduralWorld(
       targetHeight: 2.2,
       colliderSize: [1.6, 2.0, 1.6],
     });
-    addPropModel(ASSET_MANIFEST.props.computerConsole, -19, 4.02, 12, Math.PI / 2, { targetHeight: 1.4 });
-    addPropModel(ASSET_MANIFEST.props.computerConsole, 19, 4.02, 12, -Math.PI / 2, { targetHeight: 1.4 });
+    addPropModel(ASSET_MANIFEST.props.computerConsole, -19, 4.02, 12, Math.PI / 2, {
+      targetHeight: 1.4,
+    });
+    addPropModel(ASSET_MANIFEST.props.computerConsole, 19, 4.02, 12, -Math.PI / 2, {
+      targetHeight: 1.4,
+    });
 
     // Glowing Jagged Volcanic Lava Spires rising out of the lava moat around the fortress
     const lavaSpires: [number, number, number][] = [
@@ -987,7 +1004,18 @@ export function buildProceduralWorld(
         },
       );
       // Glowing neon penthouse crown stripe on each skyscraper
-      addBox(cx, h - 24.5, cz, 11, 0.55, 11, i % 2 === 0 ? materials.emissiveLamp : materials.emissiveBeacon, null, false, false);
+      addBox(
+        cx,
+        h - 24.5,
+        cz,
+        11,
+        0.55,
+        11,
+        i % 2 === 0 ? materials.emissiveLamp : materials.emissiveBeacon,
+        null,
+        false,
+        false,
+      );
     }
 
     addJerseyBarrier(-8.5, 0, 12, 0);
@@ -1605,14 +1633,49 @@ export function buildProceduralWorld(
   ];
 
   enemySpawns = [
-    { position: { x: -10, y: 0, z: -6 }, yaw: 0, archetype: 'trooper', routeId: 'route_center_west' },
-    { position: { x: 10, y: 0, z: -6 }, yaw: 0, archetype: 'trooper', routeId: 'route_center_east' },
-    { position: { x: -13, y: 0, z: 8 }, yaw: 0, archetype: 'rusher', routeId: 'route_flank_rusher_w' },
-    { position: { x: 13, y: 0, z: 8 }, yaw: 0, archetype: 'rusher', routeId: 'route_flank_rusher_e' },
-    { position: { x: -19, y: roofY, z: -2 }, yaw: Math.PI * 0.5, archetype: 'marksman', routeId: 'route_overwatch_w' },
-    { position: { x: 19, y: roofY, z: -2 }, yaw: -Math.PI * 0.5, archetype: 'marksman', routeId: 'route_overwatch_e' },
+    {
+      position: { x: -10, y: 0, z: -6 },
+      yaw: 0,
+      archetype: 'trooper',
+      routeId: 'route_center_west',
+    },
+    {
+      position: { x: 10, y: 0, z: -6 },
+      yaw: 0,
+      archetype: 'trooper',
+      routeId: 'route_center_east',
+    },
+    {
+      position: { x: -13, y: 0, z: 8 },
+      yaw: 0,
+      archetype: 'rusher',
+      routeId: 'route_flank_rusher_w',
+    },
+    {
+      position: { x: 13, y: 0, z: 8 },
+      yaw: 0,
+      archetype: 'rusher',
+      routeId: 'route_flank_rusher_e',
+    },
+    {
+      position: { x: -19, y: roofY, z: -2 },
+      yaw: Math.PI * 0.5,
+      archetype: 'marksman',
+      routeId: 'route_overwatch_w',
+    },
+    {
+      position: { x: 19, y: roofY, z: -2 },
+      yaw: -Math.PI * 0.5,
+      archetype: 'marksman',
+      routeId: 'route_overwatch_e',
+    },
     { position: { x: 0, y: 0, z: -20 }, yaw: 0, archetype: 'heavy', routeId: 'route_north_heavy' },
-    { position: { x: 0, y: 5.0, z: -4 }, yaw: 0, archetype: 'drone', routeId: 'route_aerial_drone' },
+    {
+      position: { x: 0, y: 5.0, z: -4 },
+      yaw: 0,
+      archetype: 'drone',
+      routeId: 'route_aerial_drone',
+    },
   ];
 
   const pickupCoords: { id: string; type: PickupSpawn['type']; pos: Vec3Tuple }[] = [

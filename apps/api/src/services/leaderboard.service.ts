@@ -11,8 +11,7 @@ import type { LeaderboardRepository } from '../repositories/leaderboard.reposito
 const VALID_MODES = new Set<string>(GAME_MODE_IDS);
 
 export type SubmitScoreResult =
-  | { ok: true; entry: GlobalLeaderboardEntry }
-  | { ok: false; error: string };
+  { ok: true; entry: GlobalLeaderboardEntry } | { ok: false; error: string };
 
 export class LeaderboardService {
   constructor(private readonly leaderboard: LeaderboardRepository) {}

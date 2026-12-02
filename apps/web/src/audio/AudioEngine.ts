@@ -54,9 +54,11 @@ export class AudioEngine {
     if (document.hidden) {
       this.menuMusic.stop(0.2);
       this.combatMusic.stop(0.2);
+      this.syncAmbientTrack();
     } else {
       if (this.menuMusicDesired) this.syncMenuMusicPlayback();
       if (this.combatMusicDesired) this.syncCombatMusicPlayback();
+      this.syncAmbientTrack();
     }
   };
 
@@ -201,14 +203,22 @@ export class AudioEngine {
   public setVolume(vol: number): void {
     this.volume = clamp(vol, 0, 1);
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        this.ctx.currentTime,
+        0.02,
+      );
     }
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        this.ctx.currentTime,
+        0.02,
+      );
     }
     this.syncMenuMusicPlayback();
     this.syncCombatMusicPlayback();
@@ -292,7 +302,9 @@ export class AudioEngine {
   }
 
   private ready(): boolean {
-    return Boolean(this.ctx && this.masterGain && this.noiseBuffer && !this.muted && this.volume > 0.001);
+    return Boolean(
+      this.ctx && this.masterGain && this.noiseBuffer && !this.muted && this.volume > 0.001,
+    );
   }
 
   public playWeaponShot(category: WeaponCategory, suppressed = false): void {
@@ -305,14 +317,15 @@ export class AudioEngine {
         return;
       }
     } else {
-      const sampleMap: Record<WeaponCategory, { key: AudioAssetKey; gain: number; rate: number }> = {
-        assault: { key: 'shotRifle', gain: 0.56, rate: 1.02 },
-        smg: { key: 'shotRifle', gain: 0.42, rate: 1.32 },
-        shotgun: { key: 'shotShotgun', gain: 0.72, rate: 0.96 },
-        sniper: { key: 'shotSniper', gain: 0.74, rate: 0.88 },
-        lmg: { key: 'shotRifle', gain: 0.62, rate: 0.84 },
-        pistol: { key: 'shotRifle', gain: 0.44, rate: 1.2 },
-      };
+      const sampleMap: Record<WeaponCategory, { key: AudioAssetKey; gain: number; rate: number }> =
+        {
+          assault: { key: 'shotRifle', gain: 0.56, rate: 1.02 },
+          smg: { key: 'shotRifle', gain: 0.42, rate: 1.32 },
+          shotgun: { key: 'shotShotgun', gain: 0.72, rate: 0.96 },
+          sniper: { key: 'shotSniper', gain: 0.74, rate: 0.88 },
+          lmg: { key: 'shotRifle', gain: 0.62, rate: 0.84 },
+          pistol: { key: 'shotRifle', gain: 0.44, rate: 1.2 },
+        };
       const cfg = sampleMap[category];
       if (this.playSample(cfg.key, { gain: cfg.gain, rate: cfg.rate, jitter: 0.07 })) {
         return;
@@ -355,14 +368,63 @@ export class AudioEngine {
 
     const profiles: Record<
       WeaponCategory,
-      { crackFreq: number; crackDur: number; thumpStart: number; thumpEnd: number; thumpGain: number; crackGain: number }
+      {
+        crackFreq: number;
+        crackDur: number;
+        thumpStart: number;
+        thumpEnd: number;
+        thumpGain: number;
+        crackGain: number;
+      }
     > = {
-      assault: { crackFreq: 1750, crackDur: 0.13, thumpStart: 165, thumpEnd: 42, thumpGain: 0.52, crackGain: 0.45 },
-      smg: { crackFreq: 2350, crackDur: 0.085, thumpStart: 210, thumpEnd: 65, thumpGain: 0.36, crackGain: 0.36 },
-      shotgun: { crackFreq: 920, crackDur: 0.28, thumpStart: 120, thumpEnd: 26, thumpGain: 0.78, crackGain: 0.65 },
-      sniper: { crackFreq: 1450, crackDur: 0.34, thumpStart: 140, thumpEnd: 24, thumpGain: 0.75, crackGain: 0.68 },
-      lmg: { crackFreq: 1320, crackDur: 0.15, thumpStart: 138, thumpEnd: 34, thumpGain: 0.58, crackGain: 0.48 },
-      pistol: { crackFreq: 2100, crackDur: 0.095, thumpStart: 220, thumpEnd: 58, thumpGain: 0.42, crackGain: 0.4 },
+      assault: {
+        crackFreq: 1750,
+        crackDur: 0.13,
+        thumpStart: 165,
+        thumpEnd: 42,
+        thumpGain: 0.52,
+        crackGain: 0.45,
+      },
+      smg: {
+        crackFreq: 2350,
+        crackDur: 0.085,
+        thumpStart: 210,
+        thumpEnd: 65,
+        thumpGain: 0.36,
+        crackGain: 0.36,
+      },
+      shotgun: {
+        crackFreq: 920,
+        crackDur: 0.28,
+        thumpStart: 120,
+        thumpEnd: 26,
+        thumpGain: 0.78,
+        crackGain: 0.65,
+      },
+      sniper: {
+        crackFreq: 1450,
+        crackDur: 0.34,
+        thumpStart: 140,
+        thumpEnd: 24,
+        thumpGain: 0.75,
+        crackGain: 0.68,
+      },
+      lmg: {
+        crackFreq: 1320,
+        crackDur: 0.15,
+        thumpStart: 138,
+        thumpEnd: 34,
+        thumpGain: 0.58,
+        crackGain: 0.48,
+      },
+      pistol: {
+        crackFreq: 2100,
+        crackDur: 0.095,
+        thumpStart: 220,
+        thumpEnd: 58,
+        thumpGain: 0.42,
+        crackGain: 0.4,
+      },
     };
     const p = profiles[category];
 
@@ -384,7 +446,10 @@ export class AudioEngine {
     const thump = ctx.createOscillator();
     thump.type = category === 'sniper' || category === 'shotgun' ? 'sawtooth' : 'triangle';
     thump.frequency.setValueAtTime(p.thumpStart * jitter, now);
-    thump.frequency.exponentialRampToValueAtTime(p.thumpEnd, now + Math.min(0.18, p.crackDur * 0.8));
+    thump.frequency.exponentialRampToValueAtTime(
+      p.thumpEnd,
+      now + Math.min(0.18, p.crackDur * 0.8),
+    );
     const lowpass = ctx.createBiquadFilter();
     lowpass.type = 'lowpass';
     lowpass.frequency.value = 380;
@@ -1062,7 +1127,13 @@ export class AudioEngine {
 
   public playMissileLock(locked = false): void {
     if (!this.ready()) return;
-    if (this.playSample('missileLock', { gain: locked ? 0.52 : 0.32, rate: locked ? 1.35 : 0.95, jitter: 0.02 })) {
+    if (
+      this.playSample('missileLock', {
+        gain: locked ? 0.52 : 0.32,
+        rate: locked ? 1.35 : 0.95,
+        jitter: 0.02,
+      })
+    ) {
       return;
     }
     this.playDefuseBeep();
@@ -1133,10 +1204,20 @@ export class AudioEngine {
       wood: 'footstepWood',
     };
     const key = keyMap[surface];
-    if (this.playSample(key, { gain: isSprint ? 0.34 : 0.22, rate: isSprint ? 1.12 : 0.96, jitter: 0.1 })) {
+    if (
+      this.playSample(key, {
+        gain: isSprint ? 0.34 : 0.22,
+        rate: isSprint ? 1.12 : 0.96,
+        jitter: 0.1,
+      })
+    ) {
       return;
     }
-    this.playSample('footstep', { gain: isSprint ? 0.32 : 0.2, rate: isSprint ? 1.15 : 0.95, jitter: 0.1 });
+    this.playSample('footstep', {
+      gain: isSprint ? 0.32 : 0.2,
+      rate: isSprint ? 1.15 : 0.95,
+      jitter: 0.1,
+    });
   }
 
   public playVoiceCallout(

@@ -247,348 +247,347 @@ export function TouchControlsOverlay({
         data-testid="touch-controls-overlay"
         data-ui-interactive="true"
       >
-
-      {/* Movement Analog Thumbstick */}
-      <div
-        onPointerDown={handleStickDown}
-        onPointerMove={handleStickMove}
-        onPointerUp={handleStickEnd}
-        onPointerCancel={handleStickEnd}
-        data-testid="touch-joystick"
-        style={posStyle('joystick')}
-        className={`fixed z-10 w-[124px] h-[124px] sm:w-[136px] sm:h-[136px] rounded-full border-2 flex items-center justify-center pointer-events-auto touch-none ${
-          autoSprinting
-            ? 'bg-amber-500/15 border-amber-400/85'
-            : stickActive
-              ? 'bg-zinc-950/65 border-zinc-400/80'
-              : 'bg-zinc-950/50 border-zinc-600/70'
-        }`}
-      >
-        <span className="absolute top-1.5 font-mono text-[8px] uppercase text-zinc-400">
-          {autoSprinting ? 'SPRINT' : 'W'}
-        </span>
-        <span className="absolute bottom-1.5 font-mono text-[8px] text-zinc-500">S</span>
-        <span className="absolute left-2 font-mono text-[8px] text-zinc-500">A</span>
-        <span className="absolute right-2 font-mono text-[8px] text-zinc-500">D</span>
-
+        {/* Movement Analog Thumbstick */}
         <div
-          className={`w-12 h-12 rounded-full border-2 shadow-lg transition-transform duration-75 ${
+          onPointerDown={handleStickDown}
+          onPointerMove={handleStickMove}
+          onPointerUp={handleStickEnd}
+          onPointerCancel={handleStickEnd}
+          data-testid="touch-joystick"
+          style={posStyle('joystick')}
+          className={`fixed z-10 w-[124px] h-[124px] sm:w-[136px] sm:h-[136px] rounded-full border-2 flex items-center justify-center pointer-events-auto touch-none ${
             autoSprinting
-              ? 'bg-amber-400/90 border-amber-200'
+              ? 'bg-amber-500/15 border-amber-400/85'
               : stickActive
-                ? 'bg-zinc-200/90 border-amber-400'
-                : 'bg-zinc-800/85 border-zinc-400/80'
-          }`}
-          style={{
-            transform: `translate(${stickOffset.x}px, ${stickOffset.y}px)`,
-          }}
-        />
-      </div>
-
-      {/* Secondary Fire Button */}
-      {!layout.fireLeft.hidden && (
-        <button
-          type="button"
-          onPointerDown={handleLeftFireDown}
-          onPointerUp={handleLeftFireEnd}
-          onPointerCancel={handleLeftFireEnd}
-          aria-label="Secondary Fire"
-          data-testid="touch-fire-left"
-          style={posStyle('fireLeft')}
-          className={`fixed z-10 w-12 h-12 rounded-full border-2 flex items-center justify-center pointer-events-auto touch-none font-mono text-[9px] font-bold uppercase ${
-            fireActive
-              ? 'bg-amber-500/90 border-amber-300 text-zinc-950'
-              : 'bg-zinc-950/65 border-amber-500/60 text-amber-400'
+                ? 'bg-zinc-950/65 border-zinc-400/80'
+                : 'bg-zinc-950/50 border-zinc-600/70'
           }`}
         >
-          <Flame className="w-5 h-5" />
-        </button>
-      )}
+          <span className="absolute top-1.5 font-mono text-[8px] uppercase text-zinc-400">
+            {autoSprinting ? 'SPRINT' : 'W'}
+          </span>
+          <span className="absolute bottom-1.5 font-mono text-[8px] text-zinc-500">S</span>
+          <span className="absolute left-2 font-mono text-[8px] text-zinc-500">A</span>
+          <span className="absolute right-2 font-mono text-[8px] text-zinc-500">D</span>
 
-      {/* Primary Large FIRE Button (Hold + Drag to Track Targets) */}
-      <button
-        type="button"
-        onPointerDown={handleFireDown}
-        onPointerMove={handleFireMove}
-        onPointerUp={handleFireEnd}
-        onPointerCancel={handleFireEnd}
-        aria-label="Fire Weapon"
-        data-testid="touch-fire-btn"
-        style={posStyle('fireRight')}
-        className={`fixed z-10 w-[74px] h-[74px] sm:w-[82px] sm:h-[82px] rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold uppercase tracking-wider pointer-events-auto touch-none shadow-xl ${
-          fireActive
-            ? 'bg-amber-500 border-amber-200 text-zinc-950'
-            : 'bg-red-600/82 border-amber-400/90 text-zinc-50'
-        }`}
-      >
-        <Flame className="w-6 h-6" />
-        <span>FIRE</span>
-      </button>
-
-      {/* ADS Toggle */}
-      <button
-        type="button"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onUnlockAudio?.();
-          const next = input?.toggleTouchAim() ?? false;
-          setAdsActive(next);
-        }}
-        aria-label="Toggle Aim Down Sights"
-        data-testid="touch-ads-btn"
-        style={posStyle('ads')}
-        className={`fixed z-10 w-12 h-12 rounded-full border-2 flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
-          adsActive || hud.isAiming
-            ? 'bg-amber-500 text-zinc-950 border-amber-200'
-            : 'bg-zinc-950/75 text-zinc-100 border-zinc-500/85'
-        }`}
-      >
-        <Crosshair className="w-4 h-4" />
-        <span>ADS</span>
-      </button>
-
-      {/* Jump */}
-      <button
-        type="button"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onUnlockAudio?.();
-          input?.triggerTouchJump();
-        }}
-        aria-label="Jump"
-        data-testid="touch-jump-btn"
-        style={posStyle('jump')}
-        className="fixed z-10 w-12 h-12 rounded-full bg-zinc-950/75 border border-zinc-500/85 text-zinc-100 flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
-      >
-        <ArrowUp className="w-4 h-4" />
-        <span>JUMP</span>
-      </button>
-
-      {/* Reload */}
-      <button
-        type="button"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onUnlockAudio?.();
-          input?.triggerTouchReload();
-          setAdsActive(false);
-        }}
-        aria-label="Reload Weapon"
-        data-testid="touch-reload-btn"
-        style={posStyle('reload')}
-        className={`fixed z-10 w-12 h-12 rounded-full border flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
-          hud.isReloading
-            ? 'bg-amber-500 text-zinc-950 border-amber-300'
-            : 'bg-zinc-950/80 text-zinc-100 border-zinc-500/85'
-        }`}
-      >
-        <RotateCw className="w-4 h-4" />
-        <span>RLD</span>
-      </button>
-
-      {/* Crouch / Slide */}
-      <button
-        type="button"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onUnlockAudio?.();
-          if (hud.isSprinting) {
-            input?.setTouchCrouch(true);
-            setCrouchActive(true);
-            window.setTimeout(() => {
-              input?.setTouchCrouch(false);
-              setCrouchActive(false);
-            }, 420);
-          } else {
-            const next = input?.toggleTouchCrouch() ?? false;
-            setCrouchActive(next);
-          }
-        }}
-        aria-label="Crouch or Slide"
-        data-testid="touch-crouch-btn"
-        style={posStyle('crouch')}
-        className={`fixed z-10 w-11 h-11 rounded-full border flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
-          crouchActive || hud.isCrouching || hud.isSliding
-            ? 'bg-amber-500 text-zinc-950 border-amber-300'
-            : 'bg-zinc-950/75 text-zinc-200 border-zinc-600/80'
-        }`}
-      >
-        <ArrowDown className="w-3.5 h-3.5" />
-        <span>{hud.isSprinting ? 'SLIDE' : 'CRCH'}</span>
-      </button>
-
-      {/* Melee Knife */}
-      {!layout.melee.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.triggerTouchMelee();
-          }}
-          aria-label="Melee Knife"
-          data-testid="touch-melee-btn"
-          style={posStyle('melee')}
-          className="fixed z-10 w-11 h-11 rounded-full bg-zinc-950/75 border border-zinc-600/80 text-zinc-200 flex items-center justify-center pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
-        >
-          <Swords className="w-4 h-4" />
-        </button>
-      )}
-
-      {/* Throw Grenade */}
-      {!layout.throwBtn.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.triggerTouchThrow();
-          }}
-          aria-label={`Throw ${throwableDef.name}`}
-          data-testid="touch-throw-btn"
-          style={posStyle('throwBtn')}
-          className={`fixed z-10 px-2.5 h-10 rounded-full border flex items-center gap-1 font-mono text-[10px] font-bold uppercase pointer-events-auto touch-none whitespace-nowrap ${
-            throwableCount > 0
-              ? 'bg-zinc-950/80 border-amber-500/70 text-amber-300'
-              : 'bg-zinc-950/55 border-zinc-700 text-zinc-500'
-          }`}
-        >
-          <span>{throwableDef.name.split(' ')[0].slice(0, 5)}</span>
-          <span>×{throwableCount}</span>
-        </button>
-      )}
-
-      {/* Cycle Throwable */}
-      {!layout.cycleThrow.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.triggerTouchCycleThrowable();
-          }}
-          aria-label="Cycle Throwable"
-          data-testid="touch-cycle-throwable"
-          style={posStyle('cycleThrow')}
-          className="fixed z-10 w-9 h-9 rounded-full bg-zinc-950/75 border border-zinc-600/80 text-zinc-300 flex items-center justify-center pointer-events-auto touch-none active:bg-zinc-800"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-        </button>
-      )}
-
-      {/* Multi-Zoom Step Button */}
-      {canCycleZoom && !layout.zoom.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.triggerTouchZoomCycle();
-          }}
-          aria-label="Cycle Scope Zoom"
-          data-testid="touch-zoom-btn"
-          style={posStyle('zoom')}
-          className="fixed z-10 h-10 px-2.5 rounded-full bg-zinc-950/82 border border-amber-400/75 text-amber-300 flex items-center gap-1 font-mono text-[10px] font-bold pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
-        >
-          <ZoomIn className="w-3.5 h-3.5" />
-          {hud.zoomFovMult.toFixed(1)}x
-        </button>
-      )}
-
-      {/* Tactical Lean / Peek Left */}
-      {!layout.leanLeft.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.toggleTouchLean(-1);
-          }}
-          aria-label="Peek Left"
-          data-testid="touch-lean-left"
-          style={posStyle('leanLeft')}
-          className={`fixed z-10 w-10 h-10 rounded-full border-2 flex items-center justify-center font-mono text-[11px] font-bold uppercase pointer-events-auto touch-none ${
-            hud.leanAmount < -0.2
-              ? 'bg-amber-500 border-amber-200 text-zinc-950'
-              : 'bg-zinc-950/75 border-zinc-500/80 text-zinc-200'
-          }`}
-        >
-          ↖L
-        </button>
-      )}
-
-      {/* Tactical Lean / Peek Right */}
-      {!layout.leanRight.hidden && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            onUnlockAudio?.();
-            input?.toggleTouchLean(1);
-          }}
-          aria-label="Peek Right"
-          data-testid="touch-lean-right"
-          style={posStyle('leanRight')}
-          className={`fixed z-10 w-10 h-10 rounded-full border-2 flex items-center justify-center font-mono text-[11px] font-bold uppercase pointer-events-auto touch-none ${
-            hud.leanAmount > 0.2
-              ? 'bg-amber-500 border-amber-200 text-zinc-950'
-              : 'bg-zinc-950/75 border-zinc-500/80 text-zinc-200'
-          }`}
-        >
-          R↗
-        </button>
-      )}
-
-      {/* Contextual Center Prompts (Buy Ammo / Hold Defuse) */}
-      {(outOfAmmo || showDefuse) && (
-        <div className="fixed left-1/2 -translate-x-1/2 top-[24%] z-20 flex items-center gap-2 pointer-events-auto">
-          {outOfAmmo && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                onUnlockAudio?.();
-                input?.triggerTouchBuyAmmo();
-              }}
-              data-testid="touch-buy-ammo-btn"
-              className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 text-zinc-950 border border-amber-300 font-mono text-[11px] font-bold uppercase touch-none"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              Buy Ammo (${hud.ammoPackPrice})
-            </button>
-          )}
-          {showDefuse && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                onUnlockAudio?.();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setDefuseActive(true);
-                input?.setTouchInteract(true);
-              }}
-              onPointerUp={(e) => {
-                e.stopPropagation();
-                setDefuseActive(false);
-                input?.setTouchInteract(false);
-              }}
-              onPointerCancel={() => {
-                setDefuseActive(false);
-                input?.setTouchInteract(false);
-              }}
-              data-testid="touch-defuse-btn"
-              className={`flex items-center gap-1.5 px-3.5 py-2 border font-mono text-[11px] font-bold uppercase touch-none ${
-                defuseActive
-                  ? 'bg-sky-400 text-zinc-950 border-sky-200'
-                  : 'bg-sky-950/90 text-sky-300 border-sky-400'
-              }`}
-            >
-              <ShieldAlert className="w-4 h-4" />
-              Hold Defuse
-            </button>
-          )}
+          <div
+            className={`w-12 h-12 rounded-full border-2 shadow-lg transition-transform duration-75 ${
+              autoSprinting
+                ? 'bg-amber-400/90 border-amber-200'
+                : stickActive
+                  ? 'bg-zinc-200/90 border-amber-400'
+                  : 'bg-zinc-800/85 border-zinc-400/80'
+            }`}
+            style={{
+              transform: `translate(${stickOffset.x}px, ${stickOffset.y}px)`,
+            }}
+          />
         </div>
-      )}
+
+        {/* Secondary Fire Button */}
+        {!layout.fireLeft.hidden && (
+          <button
+            type="button"
+            onPointerDown={handleLeftFireDown}
+            onPointerUp={handleLeftFireEnd}
+            onPointerCancel={handleLeftFireEnd}
+            aria-label="Secondary Fire"
+            data-testid="touch-fire-left"
+            style={posStyle('fireLeft')}
+            className={`fixed z-10 w-12 h-12 rounded-full border-2 flex items-center justify-center pointer-events-auto touch-none font-mono text-[9px] font-bold uppercase ${
+              fireActive
+                ? 'bg-amber-500/90 border-amber-300 text-zinc-950'
+                : 'bg-zinc-950/65 border-amber-500/60 text-amber-400'
+            }`}
+          >
+            <Flame className="w-5 h-5" />
+          </button>
+        )}
+
+        {/* Primary Large FIRE Button (Hold + Drag to Track Targets) */}
+        <button
+          type="button"
+          onPointerDown={handleFireDown}
+          onPointerMove={handleFireMove}
+          onPointerUp={handleFireEnd}
+          onPointerCancel={handleFireEnd}
+          aria-label="Fire Weapon"
+          data-testid="touch-fire-btn"
+          style={posStyle('fireRight')}
+          className={`fixed z-10 w-[74px] h-[74px] sm:w-[82px] sm:h-[82px] rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold uppercase tracking-wider pointer-events-auto touch-none shadow-xl ${
+            fireActive
+              ? 'bg-amber-500 border-amber-200 text-zinc-950'
+              : 'bg-red-600/82 border-amber-400/90 text-zinc-50'
+          }`}
+        >
+          <Flame className="w-6 h-6" />
+          <span>FIRE</span>
+        </button>
+
+        {/* ADS Toggle */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onUnlockAudio?.();
+            const next = input?.toggleTouchAim() ?? false;
+            setAdsActive(next);
+          }}
+          aria-label="Toggle Aim Down Sights"
+          data-testid="touch-ads-btn"
+          style={posStyle('ads')}
+          className={`fixed z-10 w-12 h-12 rounded-full border-2 flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
+            adsActive || hud.isAiming
+              ? 'bg-amber-500 text-zinc-950 border-amber-200'
+              : 'bg-zinc-950/75 text-zinc-100 border-zinc-500/85'
+          }`}
+        >
+          <Crosshair className="w-4 h-4" />
+          <span>ADS</span>
+        </button>
+
+        {/* Jump */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onUnlockAudio?.();
+            input?.triggerTouchJump();
+          }}
+          aria-label="Jump"
+          data-testid="touch-jump-btn"
+          style={posStyle('jump')}
+          className="fixed z-10 w-12 h-12 rounded-full bg-zinc-950/75 border border-zinc-500/85 text-zinc-100 flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
+        >
+          <ArrowUp className="w-4 h-4" />
+          <span>JUMP</span>
+        </button>
+
+        {/* Reload */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onUnlockAudio?.();
+            input?.triggerTouchReload();
+            setAdsActive(false);
+          }}
+          aria-label="Reload Weapon"
+          data-testid="touch-reload-btn"
+          style={posStyle('reload')}
+          className={`fixed z-10 w-12 h-12 rounded-full border flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
+            hud.isReloading
+              ? 'bg-amber-500 text-zinc-950 border-amber-300'
+              : 'bg-zinc-950/80 text-zinc-100 border-zinc-500/85'
+          }`}
+        >
+          <RotateCw className="w-4 h-4" />
+          <span>RLD</span>
+        </button>
+
+        {/* Crouch / Slide */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onUnlockAudio?.();
+            if (hud.isSprinting) {
+              input?.setTouchCrouch(true);
+              setCrouchActive(true);
+              window.setTimeout(() => {
+                input?.setTouchCrouch(false);
+                setCrouchActive(false);
+              }, 420);
+            } else {
+              const next = input?.toggleTouchCrouch() ?? false;
+              setCrouchActive(next);
+            }
+          }}
+          aria-label="Crouch or Slide"
+          data-testid="touch-crouch-btn"
+          style={posStyle('crouch')}
+          className={`fixed z-10 w-11 h-11 rounded-full border flex flex-col items-center justify-center font-mono text-[8px] font-bold uppercase pointer-events-auto touch-none ${
+            crouchActive || hud.isCrouching || hud.isSliding
+              ? 'bg-amber-500 text-zinc-950 border-amber-300'
+              : 'bg-zinc-950/75 text-zinc-200 border-zinc-600/80'
+          }`}
+        >
+          <ArrowDown className="w-3.5 h-3.5" />
+          <span>{hud.isSprinting ? 'SLIDE' : 'CRCH'}</span>
+        </button>
+
+        {/* Melee Knife */}
+        {!layout.melee.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.triggerTouchMelee();
+            }}
+            aria-label="Melee Knife"
+            data-testid="touch-melee-btn"
+            style={posStyle('melee')}
+            className="fixed z-10 w-11 h-11 rounded-full bg-zinc-950/75 border border-zinc-600/80 text-zinc-200 flex items-center justify-center pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
+          >
+            <Swords className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Throw Grenade */}
+        {!layout.throwBtn.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.triggerTouchThrow();
+            }}
+            aria-label={`Throw ${throwableDef.name}`}
+            data-testid="touch-throw-btn"
+            style={posStyle('throwBtn')}
+            className={`fixed z-10 px-2.5 h-10 rounded-full border flex items-center gap-1 font-mono text-[10px] font-bold uppercase pointer-events-auto touch-none whitespace-nowrap ${
+              throwableCount > 0
+                ? 'bg-zinc-950/80 border-amber-500/70 text-amber-300'
+                : 'bg-zinc-950/55 border-zinc-700 text-zinc-500'
+            }`}
+          >
+            <span>{throwableDef.name.split(' ')[0].slice(0, 5)}</span>
+            <span>×{throwableCount}</span>
+          </button>
+        )}
+
+        {/* Cycle Throwable */}
+        {!layout.cycleThrow.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.triggerTouchCycleThrowable();
+            }}
+            aria-label="Cycle Throwable"
+            data-testid="touch-cycle-throwable"
+            style={posStyle('cycleThrow')}
+            className="fixed z-10 w-9 h-9 rounded-full bg-zinc-950/75 border border-zinc-600/80 text-zinc-300 flex items-center justify-center pointer-events-auto touch-none active:bg-zinc-800"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {/* Multi-Zoom Step Button */}
+        {canCycleZoom && !layout.zoom.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.triggerTouchZoomCycle();
+            }}
+            aria-label="Cycle Scope Zoom"
+            data-testid="touch-zoom-btn"
+            style={posStyle('zoom')}
+            className="fixed z-10 h-10 px-2.5 rounded-full bg-zinc-950/82 border border-amber-400/75 text-amber-300 flex items-center gap-1 font-mono text-[10px] font-bold pointer-events-auto touch-none active:bg-amber-500 active:text-zinc-950"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+            {hud.zoomFovMult.toFixed(1)}x
+          </button>
+        )}
+
+        {/* Tactical Lean / Peek Left */}
+        {!layout.leanLeft.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.toggleTouchLean(-1);
+            }}
+            aria-label="Peek Left"
+            data-testid="touch-lean-left"
+            style={posStyle('leanLeft')}
+            className={`fixed z-10 w-10 h-10 rounded-full border-2 flex items-center justify-center font-mono text-[11px] font-bold uppercase pointer-events-auto touch-none ${
+              hud.leanAmount < -0.2
+                ? 'bg-amber-500 border-amber-200 text-zinc-950'
+                : 'bg-zinc-950/75 border-zinc-500/80 text-zinc-200'
+            }`}
+          >
+            ↖L
+          </button>
+        )}
+
+        {/* Tactical Lean / Peek Right */}
+        {!layout.leanRight.hidden && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onUnlockAudio?.();
+              input?.toggleTouchLean(1);
+            }}
+            aria-label="Peek Right"
+            data-testid="touch-lean-right"
+            style={posStyle('leanRight')}
+            className={`fixed z-10 w-10 h-10 rounded-full border-2 flex items-center justify-center font-mono text-[11px] font-bold uppercase pointer-events-auto touch-none ${
+              hud.leanAmount > 0.2
+                ? 'bg-amber-500 border-amber-200 text-zinc-950'
+                : 'bg-zinc-950/75 border-zinc-500/80 text-zinc-200'
+            }`}
+          >
+            R↗
+          </button>
+        )}
+
+        {/* Contextual Center Prompts (Buy Ammo / Hold Defuse) */}
+        {(outOfAmmo || showDefuse) && (
+          <div className="fixed left-1/2 -translate-x-1/2 top-[24%] z-20 flex items-center gap-2 pointer-events-auto">
+            {outOfAmmo && (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onUnlockAudio?.();
+                  input?.triggerTouchBuyAmmo();
+                }}
+                data-testid="touch-buy-ammo-btn"
+                className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 text-zinc-950 border border-amber-300 font-mono text-[11px] font-bold uppercase touch-none"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                Buy Ammo (${hud.ammoPackPrice})
+              </button>
+            )}
+            {showDefuse && (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onUnlockAudio?.();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setDefuseActive(true);
+                  input?.setTouchInteract(true);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  setDefuseActive(false);
+                  input?.setTouchInteract(false);
+                }}
+                onPointerCancel={() => {
+                  setDefuseActive(false);
+                  input?.setTouchInteract(false);
+                }}
+                data-testid="touch-defuse-btn"
+                className={`flex items-center gap-1.5 px-3.5 py-2 border font-mono text-[11px] font-bold uppercase touch-none ${
+                  defuseActive
+                    ? 'bg-sky-400 text-zinc-950 border-sky-200'
+                    : 'bg-sky-950/90 text-sky-300 border-sky-400'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                Hold Defuse
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

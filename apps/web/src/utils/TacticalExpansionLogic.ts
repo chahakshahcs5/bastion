@@ -241,11 +241,7 @@ export interface BeamHeatState {
   overheated: boolean;
 }
 
-export function stepBeamHeat(
-  prev: BeamHeatState,
-  firing: boolean,
-  dt: number,
-): BeamHeatState {
+export function stepBeamHeat(prev: BeamHeatState, firing: boolean, dt: number): BeamHeatState {
   let { heat, overheated } = prev;
   if (overheated) {
     heat = Math.max(0, heat - 42 * dt);

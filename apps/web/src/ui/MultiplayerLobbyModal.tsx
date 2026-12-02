@@ -18,11 +18,7 @@ import type {
   MultiplayerClient,
   PublicRoomSummary,
 } from '../multiplayer/MultiplayerClient';
-import {
-  MAX_PLAYERS_PER_ROOM,
-  type MultiplayerMode,
-  type WorldId,
-} from '@bastion/shared';
+import { MAX_PLAYERS_PER_ROOM, type MultiplayerMode, type WorldId } from '@bastion/shared';
 
 interface MultiplayerLobbyModalProps {
   client: MultiplayerClient;
@@ -179,7 +175,13 @@ export function MultiplayerLobbyModal({
                 <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
                   <div className="px-3 py-1.5 bg-zinc-950 border border-zinc-700">
                     <span className="text-zinc-500 mr-1.5">MODE</span>
-                    <span className={room.mode === 'pvp' ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'}>
+                    <span
+                      className={
+                        room.mode === 'pvp'
+                          ? 'text-red-400 font-bold'
+                          : 'text-emerald-400 font-bold'
+                      }
+                    >
                       {room.mode === 'pvp' ? 'PVP SKIRMISH' : 'CO-OP SQUAD'}
                     </span>
                   </div>
@@ -325,7 +327,9 @@ export function MultiplayerLobbyModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="font-mono text-[10px] uppercase text-zinc-400">Deployment Arena</div>
+                  <div className="font-mono text-[10px] uppercase text-zinc-400">
+                    Deployment Arena
+                  </div>
                   <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
                     {combatWorlds.map((w) => (
                       <button
@@ -412,7 +416,9 @@ export function MultiplayerLobbyModal({
                           >
                             <div>
                               <span className="text-amber-400 font-bold mr-2">{r.code}</span>
-                              <span className={r.mode === 'pvp' ? 'text-red-400' : 'text-emerald-400'}>
+                              <span
+                                className={r.mode === 'pvp' ? 'text-red-400' : 'text-emerald-400'}
+                              >
                                 {r.mode.toUpperCase()}
                               </span>
                               {r.started && (
@@ -421,13 +427,15 @@ export function MultiplayerLobbyModal({
                                 </span>
                               )}
                               <div className="text-[10px] text-zinc-500">
-                                {WORLDS_CATALOG.find((w) => w.id === r.worldId)?.name ?? r.worldId} ·{' '}
-                                {r.playerCount}/{r.maxPlayers}
+                                {WORLDS_CATALOG.find((w) => w.id === r.worldId)?.name ?? r.worldId}{' '}
+                                · {r.playerCount}/{r.maxPlayers}
                               </div>
                             </div>
                             <button
                               type="button"
-                              onClick={() => client.joinRoom(r.code, callsign, operatorId, weaponId)}
+                              onClick={() =>
+                                client.joinRoom(r.code, callsign, operatorId, weaponId)
+                              }
                               className="px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-300 text-[10px] font-bold uppercase cursor-pointer"
                             >
                               {r.started ? 'Join Live' : 'Join'}

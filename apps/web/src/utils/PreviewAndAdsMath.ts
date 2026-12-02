@@ -58,8 +58,7 @@ export function computeAdsViewmodelPose(
   }
 
   // Non-scope long guns: keep top of receiver + small reflex/holo GLB cleanly below center screen
-  const hasTopOpticGlb =
-    scopeType === 'reddot' || scopeType === 'holo' || scopeType === 'hybrid';
+  const hasTopOpticGlb = scopeType === 'reddot' || scopeType === 'holo' || scopeType === 'hybrid';
   return {
     x: 0.088,
     y: hasTopOpticGlb ? -0.242 : -0.215,
@@ -95,8 +94,6 @@ export function computeStorePreviewCameraDistance(
   const refAspect = isHorizontalSubject ? 2.55 : 1.75;
   const maxPullback = isHorizontalSubject ? 1.72 : 1.32;
   const aspectMultiplier =
-    safeAspect < refAspect
-      ? Math.min(maxPullback, refAspect / safeAspect)
-      : 1.0;
+    safeAspect < refAspect ? Math.min(maxPullback, refAspect / safeAspect) : 1.0;
   return (baseDist * aspectMultiplier) / clampedZoom;
 }

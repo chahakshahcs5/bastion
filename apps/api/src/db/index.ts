@@ -40,8 +40,7 @@ export function buildPgPoolConfig(
       : undefined;
 
     const rejectUnauthorized =
-      sslOptions.rejectUnauthorized ??
-      (sslMode === 'verify-full' || Boolean(caValue));
+      sslOptions.rejectUnauthorized ?? (sslMode === 'verify-full' || Boolean(caValue));
 
     ssl = caValue ? { ca: caValue, rejectUnauthorized } : { rejectUnauthorized };
   }
@@ -60,6 +59,9 @@ export function createDatabase(
   sslOptions: PgSslOptions = {},
 ): DatabaseConnection {
   const pool = new Pool(buildPgPoolConfig(connectionString, sslOptions));
+  pool.on('error', (err) => {
+    console.error('PostgreSQL pool error:', err);
+  });
   const db = drizzle(pool, { schema });
 
   return {

@@ -111,7 +111,9 @@ export function HudTopBanners({
                     }`}
                   >
                     {pl.label.split(' ')[0]}{' '}
-                    {pl.destroyed ? 'BROKEN' : `${Math.round((pl.hp / Math.max(1, pl.maxHp)) * 100)}%`}
+                    {pl.destroyed
+                      ? 'BROKEN'
+                      : `${Math.round((pl.hp / Math.max(1, pl.maxHp)) * 100)}%`}
                   </div>
                 ))}
               </div>
@@ -183,7 +185,7 @@ export function HudTopBanners({
         <button
           type="button"
           onClick={onToggleCameraMode}
-          title="Toggle First / Third Person (V)"
+          title="Toggle First / Third Person (\)"
           data-testid="hud-tps-toggle"
           className="flex items-center gap-1 px-1.5 sm:px-2 py-1.5 bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-mono text-[11px] sm:text-xs uppercase cursor-pointer"
         >
@@ -211,7 +213,11 @@ export function HudTopBanners({
               : 'bg-zinc-950/90 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
           }`}
         >
-          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" />
+          )}
         </button>
         <button
           type="button"
@@ -219,7 +225,11 @@ export function HudTopBanners({
           title="Mute / Unmute (M)"
           className="p-1.5 sm:p-2 bg-zinc-950/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 cursor-pointer"
         >
-          {muted ? <VolumeX className="w-3.5 h-3.5 text-red-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+          {muted ? (
+            <VolumeX className="w-3.5 h-3.5 text-red-400" />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5" />
+          )}
         </button>
         {!compactHud && (
           <button

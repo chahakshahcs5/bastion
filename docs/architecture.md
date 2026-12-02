@@ -23,12 +23,12 @@ flowchart LR
 
 ## Monorepo Packages
 
-| Workspace | Package Name | Responsibility |
-| --- | --- | --- |
-| `apps/web` | `@bastion/web` | 3D procedural shooter viewport, Three.js renderer, Rapier3D physics, Web Audio synth/buffers, offline IndexedDB career DB, PWA, and React HUD/modals |
-| `apps/api` | `@bastion/api` | REST API (`/api`, `/api/v1`), WebSocket multiplayer room server (`/ws`), Drizzle ORM repositories, and database migrations/seeding |
-| `packages/shared` | `@bastion/shared` | Single source of truth for game modes (13), worlds (8), progression/combat/multiplayer types, API DTOs, and Zod request schemas |
-| `packages/tsconfig` | `@bastion/tsconfig` | Shared TypeScript compiler presets (`base.json`, `node.json`, `react.json`) |
+| Workspace           | Package Name        | Responsibility                                                                                                                                       |
+| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`          | `@bastion/web`      | 3D procedural shooter viewport, Three.js renderer, Rapier3D physics, Web Audio synth/buffers, offline IndexedDB career DB, PWA, and React HUD/modals |
+| `apps/api`          | `@bastion/api`      | REST API (`/api`, `/api/v1`), WebSocket multiplayer room server (`/ws`), Drizzle ORM repositories, and database migrations/seeding                   |
+| `packages/shared`   | `@bastion/shared`   | Single source of truth for game modes (13), worlds (8), progression/combat/multiplayer types, API DTOs, and Zod request schemas                      |
+| `packages/tsconfig` | `@bastion/tsconfig` | Shared TypeScript compiler presets (`base.json`, `node.json`, `react.json`)                                                                          |
 
 ## Backend Layered Architecture (`apps/api`)
 

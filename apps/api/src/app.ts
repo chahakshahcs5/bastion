@@ -12,8 +12,10 @@ export function createApp(deps: AppDependencies): Express {
 
   configureSecurityMiddleware(app, {
     corsOrigin: deps.security?.corsOrigin ?? '*',
+    trustProxy: deps.security?.trustProxy,
     rateLimitWindowMs: deps.security?.rateLimitWindowMs ?? 60_000,
     rateLimitMax: deps.security?.rateLimitMax ?? 120,
+    authRateLimitMax: deps.security?.authRateLimitMax ?? 20,
     enableRateLimit: deps.security?.enableRateLimit ?? true,
   });
 

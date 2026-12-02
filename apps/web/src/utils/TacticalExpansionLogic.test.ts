@@ -25,14 +25,24 @@ import {
 describe('Tactical Expansion Pure Logic', () => {
   it('jetpack burns fuel in mid-air and recharges faster on ground', () => {
     let jp = createInitialJetpackState();
-    const res1 = stepJetpackState(jp, { dt: 0.5, grounded: false, thrustRequested: true, airTimeSec: 0.3 });
+    const res1 = stepJetpackState(jp, {
+      dt: 0.5,
+      grounded: false,
+      thrustRequested: true,
+      airTimeSec: 0.3,
+    });
     assert.equal(res1.state.active, true);
     assert.ok(res1.thrustAccelY > 25);
     assert.ok(res1.state.fuel < 100);
 
     // Recharge after delay on ground
     jp = { ...res1.state, rechargeDelaySec: 0 };
-    const res2 = stepJetpackState(jp, { dt: 0.5, grounded: true, thrustRequested: false, airTimeSec: 0 });
+    const res2 = stepJetpackState(jp, {
+      dt: 0.5,
+      grounded: true,
+      thrustRequested: false,
+      airTimeSec: 0,
+    });
     assert.equal(res2.state.active, false);
     assert.ok(res2.state.fuel > jp.fuel);
   });

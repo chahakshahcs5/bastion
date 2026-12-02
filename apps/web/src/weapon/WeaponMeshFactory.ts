@@ -7,19 +7,9 @@ import {
   isXAlignedWeaponAsset,
 } from '../assetSystem/AssetManifest';
 import type { MaterialLibrary } from '../rendering/ProceduralMaterials';
-import type {
-  PlayerModelDefinition,
-  WeaponCustomization,
-  WeaponDefinition,
-} from '../types/game';
+import type { PlayerModelDefinition, WeaponCustomization, WeaponDefinition } from '../types/game';
 
-export type WeaponVfxStyle =
-  | 'energy'
-  | 'shotgun'
-  | 'sniper'
-  | 'lmg'
-  | 'suppressed'
-  | 'standard';
+export type WeaponVfxStyle = 'energy' | 'shotgun' | 'sniper' | 'lmg' | 'suppressed' | 'standard';
 
 export interface BuiltWeaponViewmodel {
   group: THREE.Group;
@@ -41,11 +31,7 @@ export interface BuiltWeaponPreview {
  * look, flash, trace, and impact unmistakably differently.
  */
 export function getWeaponVfxStyle(weapon: WeaponDefinition): WeaponVfxStyle {
-  if (
-    weapon.id === 'gauss_rail' ||
-    weapon.id === 'plasma_carbine' ||
-    weapon.id === 'helios_beam'
-  ) {
+  if (weapon.id === 'gauss_rail' || weapon.id === 'plasma_carbine' || weapon.id === 'helios_beam') {
     return 'energy';
   }
   if (weapon.suppressed) return 'suppressed';
@@ -185,10 +171,7 @@ function buildCoreWeaponAssembly(
   gunRoot.add(signatureGroup);
 
   // Signature weapon accent stripe / telemetry indicator (sits flush on receiver flanks)
-  const sideStripeL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.006, 0.011, recLen * 0.34),
-    accentMat,
-  );
+  const sideStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.011, recLen * 0.34), accentMat);
   sideStripeL.position.set(-recW * 0.38, 0.016, -0.12);
   const sideStripeR = sideStripeL.clone();
   sideStripeR.position.x = recW * 0.38;
@@ -238,7 +221,10 @@ function buildCoreWeaponAssembly(
       rotaryGroup.add(subBarrel);
     }
     for (const cz of [-0.34, -0.52, -0.62]) {
-      const clampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.018, 12), darkSteelMat);
+      const clampRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.04, 0.018, 12),
+        darkSteelMat,
+      );
       clampRing.rotation.x = Math.PI / 2;
       clampRing.position.set(0, 0.018, cz);
       rotaryGroup.add(clampRing);
@@ -264,14 +250,20 @@ function buildCoreWeaponAssembly(
       signatureGroup.add(shell, cap);
     }
     if (weapon.id === 'aa12_cyclone') {
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.07, 14), darkPolymerMat);
+      const drum = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.072, 0.072, 0.07, 14),
+        darkPolymerMat,
+      );
       drum.rotation.x = Math.PI / 2;
       drum.position.set(0, -0.095, -0.13);
       signatureGroup.add(drum);
     } else if (weapon.id === 'db_devastator') {
       // Twin side-by-side chrome cannon barrels
       for (const bx of [-0.018, 0.018]) {
-        const twin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 10), trimSteelMat);
+        const twin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.014, 0.014, 0.36, 10),
+          trimSteelMat,
+        );
         twin.rotation.x = Math.PI / 2;
         twin.position.set(bx, 0.022, -0.34);
         signatureGroup.add(twin);
@@ -369,11 +361,7 @@ function buildCoreWeaponAssembly(
         beamMat,
       );
       beam.rotation.x = Math.PI / 2;
-      beam.position.set(
-        recW * 0.58,
-        0.008,
-        -0.08 - recLen * 0.35 - 0.036 - laserBeamLength * 0.5,
-      );
+      beam.position.set(recW * 0.58, 0.008, -0.08 - recLen * 0.35 - 0.036 - laserBeamLength * 0.5);
       gunRoot.add(beam);
     }
   }
@@ -420,11 +408,7 @@ function buildCoreWeaponAssembly(
             : 0.68;
 
   const isRichModel = isXAlignedWeaponAsset(wKey);
-  const baseTintStrength = hasCustomCamo
-    ? 0.68
-    : isRichModel
-      ? 0.22
-      : 0.44;
+  const baseTintStrength = hasCustomCamo ? 0.68 : isRichModel ? 0.22 : 0.44;
 
   void assetManager
     .instantiateStatic(wUrl, {
@@ -686,7 +670,11 @@ export function buildWeaponViewmodel(
 
   // Anchors for tracers, muzzle flash, and brass shell ejection
   const muzzleAnchor = new THREE.Object3D();
-  muzzleAnchor.position.set(0, 0.016, weapon.suppressed ? core.muzzleZ - 0.18 : core.muzzleZ - 0.04);
+  muzzleAnchor.position.set(
+    0,
+    0.016,
+    weapon.suppressed ? core.muzzleZ - 0.18 : core.muzzleZ - 0.04,
+  );
   group.add(muzzleAnchor);
 
   const ejectionAnchor = new THREE.Object3D();
@@ -797,10 +785,7 @@ export function buildWeaponViewmodel(
   finB.rotation.z = Math.PI / 4;
 
   const sideLen = style === 'sniper' ? 0.38 * flashScale : 0.28 * flashScale;
-  const flashSide = new THREE.Mesh(
-    new THREE.PlaneGeometry(sideLen, 0.19 * flashScale),
-    flashMatB,
-  );
+  const flashSide = new THREE.Mesh(new THREE.PlaneGeometry(sideLen, 0.19 * flashScale), flashMatB);
   flashSide.rotation.y = Math.PI / 2;
   flashSide.position.z = -sideLen * 0.28;
   muzzleFlash.add(finA, finB, flashSide);
@@ -877,10 +862,7 @@ export function buildCombatKnifeViewmodel(sharedMaterials: MaterialLibrary): THR
   );
   blade.position.set(0, 0.004, -0.14);
 
-  const tip = new THREE.Mesh(
-    new THREE.ConeGeometry(0.02, 0.065, 4),
-    sharedMaterials.steelTrim,
-  );
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.065, 4), sharedMaterials.steelTrim);
   tip.rotation.x = -Math.PI / 2;
   tip.position.set(0, 0.004, -0.28);
 

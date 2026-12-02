@@ -63,7 +63,12 @@ export class PlayerAvatar {
   private currentWeaponId = '';
   private currentWeaponIsPistol = false;
 
-  constructor(scene: THREE.Scene, sharedMaterials: MaterialLibrary, operator: PlayerModelDefinition, weapon: WeaponDefinition) {
+  constructor(
+    scene: THREE.Scene,
+    sharedMaterials: MaterialLibrary,
+    operator: PlayerModelDefinition,
+    weapon: WeaponDefinition,
+  ) {
     this.sharedMaterials = sharedMaterials;
     this.root.name = 'PlayerAvatarTPS';
     this.root.visible = false;
@@ -222,17 +227,11 @@ export class PlayerAvatar {
       );
       kneePad.position.set(0, -0.44, -0.02);
 
-      const shin = new THREE.Mesh(
-        new THREE.BoxGeometry(0.155 * bulk, 0.38, 0.18 * bulk),
-        armorMat,
-      );
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.155 * bulk, 0.38, 0.18 * bulk), armorMat);
       shin.position.y = -0.64;
       shin.castShadow = true;
 
-      const boot = new THREE.Mesh(
-        new THREE.BoxGeometry(0.165 * bulk, 0.12, 0.28),
-        undersuitMat,
-      );
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.165 * bulk, 0.12, 0.28), undersuitMat);
       boot.position.set(0, -0.8, -0.04);
 
       pivot.add(thigh, kneePad, shin, boot);
@@ -248,18 +247,12 @@ export class PlayerAvatar {
     pelvis.position.y = 0.04;
     this.torsoGroup.add(pelvis);
 
-    const beltBuckle = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.08, 0.28 * bulk),
-      accentMat,
-    );
+    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.28 * bulk), accentMat);
     beltBuckle.position.y = 0.06;
     this.torsoGroup.add(beltBuckle);
 
     // --- Chest Rig / Ballistic Plate Carrier ---
-    const chest = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48 * bulk, 0.5, 0.3 * bulk),
-      armorMat,
-    );
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.48 * bulk, 0.5, 0.3 * bulk), armorMat);
     chest.position.y = 0.34;
     chest.castShadow = true;
     this.torsoGroup.add(chest);
@@ -272,18 +265,12 @@ export class PlayerAvatar {
     this.torsoGroup.add(plateAccent);
 
     // --- Tactical Backpack / Thruster Unit (visible clearly from behind in TPS!) ---
-    const pack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34 * bulk, 0.4, 0.18),
-      undersuitMat,
-    );
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34 * bulk, 0.4, 0.18), undersuitMat);
     pack.position.set(0, 0.36, 0.21 * bulk);
     pack.castShadow = true;
     this.torsoGroup.add(pack);
 
-    const packCore = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.06, 0.05),
-      visorMat,
-    );
+    const packCore = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.05), visorMat);
     packCore.position.set(0, 0.46, 0.3 * bulk);
     this.torsoGroup.add(packCore);
 
@@ -309,7 +296,10 @@ export class PlayerAvatar {
     } else if (op.id === 'ronin') {
       // Twin crossed cyber katana scabbards on back
       for (const side of [-1, 1]) {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.78, 0.05), this.sharedMaterials.steelTrim);
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.045, 0.78, 0.05),
+          this.sharedMaterials.steelTrim,
+        );
         blade.position.set(side * 0.06, 0.48, 0.3);
         blade.rotation.z = side * 0.42;
         const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), visorMat);
@@ -359,25 +349,16 @@ export class PlayerAvatar {
     }
 
     // --- Helmet & Visor ---
-    const helmet = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.27, 0.3),
-      armorMat,
-    );
+    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.27, 0.3), armorMat);
     helmet.position.y = 0.14;
     helmet.castShadow = true;
     this.headGroup.add(helmet);
 
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.085, 0.06),
-      visorMat,
-    );
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.085, 0.06), visorMat);
     visor.position.set(0, 0.14, -0.145);
     this.headGroup.add(visor);
 
-    const helmetRidge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, 0.05, 0.32),
-      accentMat,
-    );
+    const helmetRidge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.32), accentMat);
     helmetRidge.position.set(0, 0.285, 0);
     this.headGroup.add(helmetRidge);
 
@@ -434,24 +415,15 @@ export class PlayerAvatar {
     const recLen = def.visual.receiverLength * scale;
     const barLen = def.visual.barrelLength * scale;
 
-    const receiver = new THREE.Mesh(
-      new THREE.BoxGeometry(0.075, 0.11, recLen),
-      chassisMat,
-    );
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, recLen), chassisMat);
     receiver.position.set(0, 0, -0.28);
     receiver.castShadow = true;
 
-    const barrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.022, barLen, 8),
-      barrelMat,
-    );
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, barLen, 8), barrelMat);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.02, -0.28 - recLen * 0.5 - barLen * 0.45);
 
-    const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.025, recLen * 0.55),
-      accentMat,
-    );
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, recLen * 0.55), accentMat);
     stripe.position.set(0, 0.02, -0.28);
 
     const mag = new THREE.Mesh(
@@ -531,11 +503,18 @@ export class PlayerAvatar {
 
         // Visible scope / suppressor in TPS too
         if (def.scopeType !== 'iron') {
-          const isBig = def.scopeType === 'sniper' || def.scopeType === 'dmr' || def.scopeType === 'thermal';
+          const isBig =
+            def.scopeType === 'sniper' || def.scopeType === 'dmr' || def.scopeType === 'thermal';
           void assetManager
             .instantiateStatic(
               isBig ? ASSET_MANIFEST.attachments.scopeLarge : ASSET_MANIFEST.attachments.scopeSmall,
-              { targetLengthZ: isBig ? 0.24 : 0.12, groundBottom: false, rotY: Math.PI, tintHex: 0x1e242d, tintStrength: 0.45 },
+              {
+                targetLengthZ: isBig ? 0.24 : 0.12,
+                groundBottom: false,
+                rotY: Math.PI,
+                tintHex: 0x1e242d,
+                tintStrength: 0.45,
+              },
             )
             .then((sc) => {
               if (this.disposed || this.weaponGen !== gen) {

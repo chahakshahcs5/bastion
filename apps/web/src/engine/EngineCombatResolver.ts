@@ -8,11 +8,7 @@ import type { EnemyDamageResult } from '../enemy/EnemyManager';
 import { getPrestigeMultiplier } from '../storage/LocalCareerDB';
 import type { GadgetType, PickupType, Vec3Tuple } from '../types/game';
 import { recordWeaponKill, saveProgression } from '../utils/EconomySystem';
-import {
-  calculateKillCredits,
-  calculateKillScore,
-  getGunGameWeaponId,
-} from '../utils/GameRules';
+import { calculateKillCredits, calculateKillScore, getGunGameWeaponId } from '../utils/GameRules';
 import { addAbilityCharge } from '../utils/GameplayFeaturesLogic';
 import { dist3D } from '../utils/MathUtils';
 import type { ExplosiveBarrelEntity } from '../world/PropFactory';
@@ -24,31 +20,45 @@ export function handleBossDamageResult(
   enteredPhase2: boolean,
   sourceName: string,
   shatteredPlateLabel?: string | null,
+  awardKillerLocally = true,
+  remoteKillerCallsign?: string,
 ): void {
   const { state } = ctx;
   const bossName = ctx.boss.getBossName();
   if (shatteredPlateLabel) {
-    ctx.awardCredits(125);
-    ctx.showPickupNotice(`WEAKPOINT SHATTERED: ${shatteredPlateLabel.toUpperCase()} — BOSS STAGGERED!`);
+    if (awardKillerLocally) {
+      ctx.awardCredits(125);
+    }
+    ctx.showPickupNotice(
+      `WEAKPOINT SHATTERED: ${shatteredPlateLabel.toUpperCase()} — BOSS STAGGERED!`,
+    );
   }
   if (enteredPhase2) {
     ctx.showPickupNotice(`${bossName} PHASE 2: OVERDRIVE SHIELD & ROCKET BARRAGE!`);
   }
   if (killed) {
     state.bossesSlainRun++;
-    state.kills++;
-    state.score += 1000;
-    ctx.awardCredits(600);
-    ctx.weapon.triggerHitMarker('kill');
+    if (awardKillerLocally) {
+      state.kills++;
+      state.score += 1000;
+      ctx.awardCredits(600);
+      ctx.weapon.triggerHitMarker('kill');
+    }
     ctx.audio.playVictory();
     ctx.audio.playVoiceCallout('voTargetDestroyed', true);
     if (state.modeId === 'boss_raid' && ctx.tactical.getBossRaidPhase() === 3) {
       state.bossRaidCompleted = true;
     }
     state.hitstopTimer = 0.045;
-    state.killFeedText = `${bossName} DESTROYED · ${sourceName} +$600 CR`;
+    state.killFeedText = remoteKillerCallsign
+      ? `${remoteKillerCallsign} destroyed ${bossName} · ${sourceName}`
+      : `${bossName} DESTROYED · ${sourceName} +$600 CR`;
     state.killFeedTimer = 4.0;
-    ctx.showPickupNotice('BOSS DEFEATED (+1000 PTS, +$600 CR)');
+    ctx.showPickupNotice(
+      remoteKillerCallsign
+        ? `${remoteKillerCallsign.toUpperCase()} DEFEATED ${bossName}!`
+        : 'BOSS DEFEATED (+1000 PTS, +$600 CR)',
+    );
     ctx.emitHud();
   }
 }
@@ -155,7 +165,13 @@ export function fireHeavyMountedShot(
   if (bossHit && (!enemyHit || bossHit.distance <= enemyHit.distance)) {
     const bRes = ctx.boss.damageBoss(damage, ctx.vfx, ctx.audio, bossHit.plateId);
     ctx.weapon.triggerHitMarker('body');
-    handleBossDamageResult(ctx, bRes.killed, bRes.enteredPhase2, 'Heavy Minigun', bRes.shatteredPlateLabel);
+    handleBossDamageResult(
+      ctx,
+      bRes.killed,
+      bRes.enteredPhase2,
+      'Heavy Minigun',
+      bRes.shatteredPlateLabel,
+    );
   } else if (enemyHit) {
     const dmgRes = ctx.enemies.damageEnemy(enemyHit.enemyId, damage, ctx.player.position, dir, 7.0);
     if (dmgRes.killed) {
@@ -320,7 +336,9 @@ export function grantKillstreakGadget(ctx: EngineContext, streak: number): void 
   ctx.setProgression(next);
   saveProgression(next);
   ctx.callbacks.onProgressionSync({ ...next });
-  ctx.showPickupNotice(`KILLSTREAK (${streak}): +1 ${def.name.toUpperCase()} READY [${def.hotkey}]`);
+  ctx.showPickupNotice(
+    `KILLSTREAK (${streak}): +1 ${def.name.toUpperCase()} READY [${def.hotkey}]`,
+  );
 }
 
 export function handleEnemyKilled(

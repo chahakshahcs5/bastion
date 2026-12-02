@@ -7,11 +7,7 @@ import {
   RAIL_ATTACHMENTS,
   makeAttachmentKey,
 } from '../../data/AttachmentsCatalog';
-import type {
-  PlayerProgression,
-  WeaponCustomization,
-  WeaponDefinition,
-} from '../../types/game';
+import type { PlayerProgression, WeaponCustomization, WeaponDefinition } from '../../types/game';
 
 export interface AttachmentPreviewState {
   slot: keyof WeaponCustomization;
@@ -229,9 +225,7 @@ export function StoreGunsmithTab({
             const key = makeAttachmentKey('camo', camo.id);
             const masteryMet = camo.masteryKills > 0 && gunKills >= camo.masteryKills;
             const owned =
-              camo.id === 'default' ||
-              masteryMet ||
-              progression.unlockedAttachments.includes(key);
+              camo.id === 'default' || masteryMet || progression.unlockedAttachments.includes(key);
             const effectivePrice = masteryMet ? 0 : camo.price;
             const canAfford = progression.credits >= effectivePrice;
 

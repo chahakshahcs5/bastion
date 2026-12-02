@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import {
+  MAX_MULTIPLAYER_ROOMS,
   MAX_PLAYERS_PER_ROOM,
   PVP_TARGET_KILLS,
+  WEAPON_COMBAT_SPECS,
   WORLD_IDS,
   applyArmorAndHealthDamage,
   calculateDamage,
@@ -17,6 +19,30 @@ import {
   type Vec3Tuple,
   type WorldId,
 } from '@bastion/shared';
+
+const AUXILIARY_PVP_SOURCES = new Set<string>([
+  'combat_knife',
+  'frag',
+  'cluster',
+  'thermite',
+  'cryo',
+  'emp',
+  'flash',
+  'underbarrel_he',
+  'barrel',
+  'fpv_drone',
+  'airstrike',
+  'orbital',
+  'claymore',
+  'turret',
+]);
+
+function sanitizeEquippedWeaponId(raw: unknown): string {
+  if (typeof raw === 'string' && raw in WEAPON_COMBAT_SPECS && !AUXILIARY_PVP_SOURCES.has(raw)) {
+    return raw;
+  }
+  return 'm41_carbine';
+}
 
 const VALID_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const VALID_WORLD_SET = new Set<string>(WORLD_IDS);
@@ -103,6 +129,8 @@ export class MultiplayerRoomManager {
   private readonly playerToRoom = new Map<string, string>();
   private readonly lastAttackAt = new Map<string, number>();
 
+  constructor(private readonly maxRooms: number = MAX_MULTIPLAYER_ROOMS) {}
+
   public getRoomCount(): number {
     return this.rooms.size;
   }
@@ -133,16 +161,30 @@ export class MultiplayerRoomManager {
     worldId: WorldId = 'bastion_courtyard',
     operatorId = 'vanguard',
     weaponId = 'm41_carbine',
-  ): {
-    ok: true;
-    room: MultiplayerRoomSnapshot;
-    leftPrevious: { roomCode: string; room: MultiplayerRoomSnapshot | null } | null;
-  } {
+  ):
+    | {
+        ok: true;
+        room: MultiplayerRoomSnapshot;
+        leftPrevious: { roomCode: string; room: MultiplayerRoomSnapshot | null } | null;
+      }
+    | { ok: false; error: string } {
+    const existingCode = this.playerToRoom.get(playerId);
+    const existingRoom = existingCode ? this.rooms.get(existingCode) : null;
+    const willVacateOldRoom = Boolean(existingRoom && existingRoom.players.length <= 1);
+    if (!willVacateOldRoom && this.rooms.size >= this.maxRooms) {
+      return { ok: false, error: 'Server room capacity reached. Please try again shortly.' };
+    }
+
     const leftPrevious = this.leaveRoom(playerId);
 
     let code = generateRoomCode();
-    while (this.rooms.has(code)) {
+    let attempts = 0;
+    while (this.rooms.has(code) && attempts < 64) {
       code = generateRoomCode();
+      attempts += 1;
+    }
+    if (this.rooms.has(code)) {
+      return { ok: false, error: 'Unable to allocate room code. Please try again.' };
     }
 
     const safeMode: MultiplayerMode = mode === 'pvp' ? 'pvp' : 'coop';
@@ -154,7 +196,7 @@ export class MultiplayerRoomManager {
       id: playerId,
       callsign: sanitizeRoomCallsign(callsign),
       operatorId: opSpec.id,
-      weaponId: typeof weaponId === 'string' && weaponId.length > 0 ? weaponId.slice(0, 32) : 'm41_carbine',
+      weaponId: sanitizeEquippedWeaponId(weaponId),
       ready: true,
       alive: true,
       hp: opSpec.maxHealth,
@@ -214,8 +256,7 @@ export class MultiplayerRoomManager {
     }
 
     const opSpec = getOperatorCombatSpec(operatorId);
-    const cleanWeapon =
-      typeof weaponId === 'string' && weaponId.length > 0 ? weaponId.slice(0, 32) : 'm41_carbine';
+    const cleanWeapon = sanitizeEquippedWeaponId(weaponId);
 
     const existing = room.players.find((p) => p.id === playerId);
     if (existing) {
@@ -237,7 +278,10 @@ export class MultiplayerRoomManager {
     }
 
     if (room.players.length >= MAX_PLAYERS_PER_ROOM) {
-      return { ok: false, error: `Room is full (${MAX_PLAYERS_PER_ROOM}/${MAX_PLAYERS_PER_ROOM}).` };
+      return {
+        ok: false,
+        error: `Room is full (${MAX_PLAYERS_PER_ROOM}/${MAX_PLAYERS_PER_ROOM}).`,
+      };
     }
 
     const leftPrevious = this.leaveRoom(playerId);
@@ -395,8 +439,10 @@ export class MultiplayerRoomManager {
     if (payload.pitch !== undefined) {
       p.pitch = clampCoord(payload.pitch, -1.6, 1.6, p.pitch);
     }
-    if (typeof payload.weaponId === 'string' && payload.weaponId.length > 0) {
-      p.weaponId = payload.weaponId.slice(0, 32);
+    if (typeof payload.weaponId === 'string' && payload.weaponId in WEAPON_COMBAT_SPECS) {
+      if (!AUXILIARY_PVP_SOURCES.has(payload.weaponId)) {
+        p.weaponId = payload.weaponId;
+      }
     }
     if (typeof payload.operatorId === 'string' && payload.operatorId.length > 0) {
       const opSpec = getOperatorCombatSpec(payload.operatorId);
@@ -449,10 +495,9 @@ export class MultiplayerRoomManager {
       return { ok: false, error: 'Target or attacker is not alive.' };
     }
 
-    const weaponKey =
-      typeof input.weaponId === 'string' && input.weaponId.length > 0
-        ? input.weaponId
-        : attacker.weaponId;
+    const requestedWeapon = typeof input.weaponId === 'string' ? input.weaponId : '';
+    const isAuxSource = AUXILIARY_PVP_SOURCES.has(requestedWeapon);
+    const weaponKey = isAuxSource ? requestedWeapon : attacker.weaponId;
     const spec = getWeaponCombatSpec(weaponKey);
 
     const nowMs = input.nowMs ?? Date.now();
@@ -464,6 +509,13 @@ export class MultiplayerRoomManager {
     if (nowMs - prevAt < minIntervalMs) {
       return { ok: false, error: 'Fire rate exceeded.' };
     }
+    if (!isAuxSource) {
+      const gunKey = `${attackerId}:__gun__`;
+      const prevGunAt = this.lastAttackAt.get(gunKey) ?? 0;
+      if (nowMs - prevGunAt < minIntervalMs) {
+        return { ok: false, error: 'Fire rate exceeded.' };
+      }
+    }
 
     const actualDist = dist3(attacker.position, target.position);
     if (spec.isMelee && actualDist > spec.falloffEnd + 5.5) {
@@ -471,6 +523,9 @@ export class MultiplayerRoomManager {
     }
     if (!spec.isMelee && !spec.isExplosive && actualDist > spec.falloffEnd + 75) {
       return { ok: false, error: 'Target out of weapon range.' };
+    }
+    if (spec.isExplosive && actualDist > spec.falloffEnd + 40) {
+      return { ok: false, error: 'Explosive target out of range.' };
     }
 
     const rawInputDist =
@@ -512,6 +567,9 @@ export class MultiplayerRoomManager {
     }
 
     this.lastAttackAt.set(rateKey, nowMs);
+    if (!isAuxSource) {
+      this.lastAttackAt.set(`${attackerId}:__gun__`, nowMs);
+    }
 
     const dmgRes = applyArmorAndHealthDamage(target.hp, target.armor, totalDamage);
     target.hp = dmgRes.health;

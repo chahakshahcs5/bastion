@@ -5,6 +5,7 @@ import type { PlayerController } from '../player/PlayerController';
 import {
   applyPrestige,
   claimDailyContract,
+  sanitizeCareerBundle,
   type CareerBundle,
   type LocalCareerDB,
 } from '../storage/LocalCareerDB';
@@ -225,7 +226,11 @@ export class EngineStoreService {
       this.ctx.onProgressionSync({ ...next });
     }
     if (cloudCareer) {
-      const saved = await this.ctx.careerDb.persist(cloudCareer);
+      const sanitizedCareer = sanitizeCareerBundle(
+        cloudCareer,
+        this.ctx.careerDb.getSnapshot().storageEngine,
+      );
+      const saved = await this.ctx.careerDb.persist(sanitizedCareer);
       this.ctx.onCareerSync(saved);
     }
   }

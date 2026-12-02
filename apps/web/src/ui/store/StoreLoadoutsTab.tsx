@@ -32,7 +32,8 @@ export function StoreLoadoutsTab({
               Custom Loadout Presets (4 Slots)
             </div>
             <div className="font-mono text-[11px] text-zinc-400">
-              Each preset saves its own 3-weapon loadout & 2 equipped perks. Weapon or perk changes auto-save to the active slot.
+              Each preset saves its own 3-weapon loadout & 2 equipped perks. Weapon or perk changes
+              auto-save to the active slot.
             </div>
           </div>
           <div className="flex items-center gap-1.5 font-mono text-xs">

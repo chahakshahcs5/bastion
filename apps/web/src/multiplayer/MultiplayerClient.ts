@@ -20,8 +20,7 @@ export type {
 };
 
 function resolveWsUrl(): string {
-  const configured =
-    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_WS_URL?.trim() : '';
+  const configured = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_WS_URL?.trim() : '';
   if (configured) return configured;
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}/ws`;
@@ -96,7 +95,9 @@ export class MultiplayerClient {
   private shouldStayConnected = false;
   private reconnectToken: string | null = null;
   private pendingResumeToken: string | null = null;
+  private pendingWelcomeIdentity: { playerId: string; reconnectToken: string } | null = null;
   private lastStateSentMs = 0;
+  private lastSentWeaponId: string | null = null;
   private lastCoopSentMs = 0;
 
   public subscribe(listeners: MultiplayerClientEvents): () => void {
@@ -167,6 +168,7 @@ export class MultiplayerClient {
       ws.onclose = () => {
         this.connected = false;
         this.ws = null;
+        this.pendingWelcomeIdentity = null;
         this.emit('onConnectionChange', false, this.playerId);
         if (this.shouldStayConnected) {
           if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -185,7 +187,9 @@ export class MultiplayerClient {
   public disconnect(): void {
     this.shouldStayConnected = false;
     this.pendingResumeToken = null;
+    this.pendingWelcomeIdentity = null;
     this.reconnectToken = null;
+    this.lastSentWeaponId = null;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -213,9 +217,14 @@ export class MultiplayerClient {
   private handleMessage(msg: Record<string, unknown>): void {
     const type = typeof msg.type === 'string' ? msg.type : '';
     if (type === 'welcome') {
+      const nextId = typeof msg.playerId === 'string' ? msg.playerId : null;
+      const nextToken = typeof msg.reconnectToken === 'string' ? msg.reconnectToken : null;
       if (!this.pendingResumeToken) {
-        this.playerId = typeof msg.playerId === 'string' ? msg.playerId : null;
-        this.reconnectToken = typeof msg.reconnectToken === 'string' ? msg.reconnectToken : null;
+        this.playerId = nextId;
+        this.reconnectToken = nextToken;
+        this.pendingWelcomeIdentity = null;
+      } else if (nextId && nextToken) {
+        this.pendingWelcomeIdentity = { playerId: nextId, reconnectToken: nextToken };
       }
       this.publicRooms = Array.isArray(msg.rooms) ? (msg.rooms as PublicRoomSummary[]) : [];
       this.emit('onConnectionChange', true, this.playerId);
@@ -224,6 +233,7 @@ export class MultiplayerClient {
     }
     if (type === 'session_resumed') {
       this.pendingResumeToken = null;
+      this.pendingWelcomeIdentity = null;
       this.playerId = typeof msg.playerId === 'string' ? msg.playerId : this.playerId;
       this.reconnectToken =
         typeof msg.reconnectToken === 'string' ? msg.reconnectToken : this.reconnectToken;
@@ -236,6 +246,12 @@ export class MultiplayerClient {
     if (type === 'session_expired') {
       this.pendingResumeToken = null;
       this.currentRoom = null;
+      if (this.pendingWelcomeIdentity) {
+        this.playerId = this.pendingWelcomeIdentity.playerId;
+        this.reconnectToken = this.pendingWelcomeIdentity.reconnectToken;
+        this.pendingWelcomeIdentity = null;
+        this.emit('onConnectionChange', true, this.playerId);
+      }
       this.emit('onRoomState', null);
       this.emit('onSessionExpired');
       return;
@@ -375,13 +391,14 @@ export class MultiplayerClient {
     this.send({ type: 'create_room', callsign, mode, worldId, operatorId, weaponId });
   }
 
-  public joinRoom(
-    code: string,
-    callsign: string,
-    operatorId: string,
-    weaponId: string,
-  ): void {
-    this.send({ type: 'join_room', code: code.trim().toUpperCase(), callsign, operatorId, weaponId });
+  public joinRoom(code: string, callsign: string, operatorId: string, weaponId: string): void {
+    this.send({
+      type: 'join_room',
+      code: code.trim().toUpperCase(),
+      callsign,
+      operatorId,
+      weaponId,
+    });
   }
 
   public leaveRoom(): void {
@@ -416,9 +433,17 @@ export class MultiplayerClient {
   }): void {
     if (!this.currentRoom || !this.connected) return;
     const now = performance.now();
-    if (now - this.lastStateSentMs < 66) return; // ~15Hz sync
+    const weaponChanged = payload.weaponId !== this.lastSentWeaponId;
+    if (!weaponChanged && now - this.lastStateSentMs < 66) return; // ~15Hz sync (immediate on swap)
     this.lastStateSentMs = now;
+    this.lastSentWeaponId = payload.weaponId;
     this.send({ type: 'player_state', ...payload });
+  }
+
+  public syncWeaponImmediate(weaponId: string): void {
+    if (!this.currentRoom || !this.connected || weaponId === this.lastSentWeaponId) return;
+    this.lastSentWeaponId = weaponId;
+    this.send({ type: 'player_state', weaponId });
   }
 
   public sendPlayerFired(

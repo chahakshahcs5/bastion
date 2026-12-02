@@ -99,7 +99,10 @@ export function applyReticleAimAssistAndAutoFire(params: {
   const origin: Vec3Tuple = { x: camPos.x, y: camPos.y, z: camPos.z };
   const dir: Vec3Tuple = { x: camDirScratch.x, y: camDirScratch.y, z: camDirScratch.z };
 
-  if (settings.aimAssistEnabled && (inputSnap.aimHeld || inputSnap.fireHeld || settings.autoFireEnabled)) {
+  if (
+    settings.aimAssistEnabled &&
+    (inputSnap.aimHeld || inputSnap.fireHeld || settings.autoFireEnabled)
+  ) {
     let bestTarget: Vec3Tuple | null = null;
     let bestDot = Math.cos((6.5 * Math.PI) / 180);
 

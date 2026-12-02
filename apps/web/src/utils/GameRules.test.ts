@@ -58,10 +58,16 @@ test('catalog integrity: 34 weapons, 9 operators, 10 enemies, 8 worlds, 8 weathe
     assert.ok(tier.briefing.length > 20, `Level ${tier.level} must have a briefing`);
     assert.ok(tier.arenaAccentLabel.length > 3, `Level ${tier.level} must have an accent label`);
   }
-  assert.ok(levelWorlds.size >= 7, `Expected >=7 distinct worlds across 10 levels, got ${levelWorlds.size}`);
+  assert.ok(
+    levelWorlds.size >= 7,
+    `Expected >=7 distinct worlds across 10 levels, got ${levelWorlds.size}`,
+  );
   assert.equal(levelBriefings.size, 10, 'All 10 levels must have unique briefings');
   assert.equal(levelCombos.size, 10, 'All 10 levels must have unique world+weather combinations');
-  assert.ok((LEVEL_TIERS[6].gravityMult ?? 1) < 1, 'Level 7 Orbital Zero-G should have reduced gravity');
+  assert.ok(
+    (LEVEL_TIERS[6].gravityMult ?? 1) < 1,
+    'Level 7 Orbital Zero-G should have reduced gravity',
+  );
 });
 
 test('ammo economy helpers compute category prices and reserve round packs', () => {
@@ -140,8 +146,14 @@ test('game mode match outcomes and gun game progression', () => {
   assert.equal(evaluateMatchOutcome(80, 5, 12, 'time_attack', 0), 'defeat');
   assert.equal(evaluateMatchOutcome(80, 12, 12, 'time_attack', 20), 'victory');
   assert.equal(evaluateMatchOutcome(80, 0, 12, 'survival', 60, 6, 5), 'victory');
-  assert.equal(evaluateMatchOutcome(80, 2, 12, 'extraction', 60, 1, 5, { extractionCompleted: false }), 'ongoing');
-  assert.equal(evaluateMatchOutcome(80, 2, 12, 'extraction', 60, 1, 5, { extractionCompleted: true }), 'victory');
+  assert.equal(
+    evaluateMatchOutcome(80, 2, 12, 'extraction', 60, 1, 5, { extractionCompleted: false }),
+    'ongoing',
+  );
+  assert.equal(
+    evaluateMatchOutcome(80, 2, 12, 'extraction', 60, 1, 5, { extractionCompleted: true }),
+    'victory',
+  );
 
   const g0 = getGunGameWeaponId(0);
   const g4 = getGunGameWeaponId(4);
@@ -207,4 +219,3 @@ test('sequential level locking prevents selecting uncleared tiers and unlocks ne
   // Clearing max level stays capped at 10
   assert.equal(advanceHighestUnlockedLevel(10, 10), 10);
 });
-

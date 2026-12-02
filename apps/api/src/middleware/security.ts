@@ -5,14 +5,16 @@ import helmet from 'helmet';
 
 export interface SecurityOptions {
   corsOrigin: string;
+  trustProxy?: boolean | number | string;
   rateLimitWindowMs: number;
   rateLimitMax: number;
+  authRateLimitMax?: number;
   enableRateLimit?: boolean;
 }
 
 export function configureSecurityMiddleware(app: Express, options: SecurityOptions): void {
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', options.trustProxy ?? 1);
 
   const allowedOrigins = options.corsOrigin
     .split(',')
@@ -21,10 +23,7 @@ export function configureSecurityMiddleware(app: Express, options: SecurityOptio
 
   app.use(
     cors({
-      origin:
-        allowedOrigins.length === 0 || allowedOrigins.includes('*')
-          ? true
-          : allowedOrigins,
+      origin: allowedOrigins.length === 0 || allowedOrigins.includes('*') ? true : allowedOrigins,
       credentials: false,
     }),
   );
@@ -49,6 +48,21 @@ export function configureSecurityMiddleware(app: Express, options: SecurityOptio
   app.use('/api', noStoreHeaders);
 
   if (options.enableRateLimit !== false) {
+    const authLimiter = rateLimit({
+      windowMs: options.rateLimitWindowMs,
+      limit: options.authRateLimitMax ?? 20,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: {
+        ok: false,
+        error: 'Too many authentication attempts, please try again shortly.',
+      },
+    });
+    app.use(
+      ['/api/auth/login', '/api/auth/register', '/api/v1/auth/login', '/api/v1/auth/register'],
+      authLimiter,
+    );
+
     app.use(
       '/api',
       rateLimit({

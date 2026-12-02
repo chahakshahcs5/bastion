@@ -1,18 +1,34 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { SESSION_TTL_MS, sanitizeCallsign, type ServerAccountUser } from '@bastion/shared';
 import type { SessionRepository } from '../repositories/session.repository.js';
 import type { UserEntity, UserRepository } from '../repositories/user.repository.js';
+
+const scryptAsync = promisify(crypto.scrypt) as (
+  password: string,
+  salt: string,
+  keylen: number,
+) => Promise<Buffer>;
+
+// Dummy hash parameters used when callsign does not exist to equalize scrypt work
+const DUMMY_SALT = '00000000000000000000000000000000';
+const DUMMY_HASH_HEX = '0'.repeat(128);
 
 function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-function hashPassword(password: string, saltHex: string): string {
-  return crypto.scryptSync(password, saltHex, 64).toString('hex');
+async function hashPassword(password: string, saltHex: string): Promise<string> {
+  const derived = await scryptAsync(password, saltHex, 64);
+  return derived.toString('hex');
 }
 
-function verifyPassword(password: string, saltHex: string, expectedHashHex: string): boolean {
-  const actual = Buffer.from(hashPassword(password, saltHex), 'hex');
+async function verifyPassword(
+  password: string,
+  saltHex: string,
+  expectedHashHex: string,
+): Promise<boolean> {
+  const actual = await scryptAsync(password, saltHex, 64);
   const expected = Buffer.from(expectedHashHex, 'hex');
   if (actual.length !== expected.length) return false;
   return crypto.timingSafeEqual(actual, expected);
@@ -59,7 +75,7 @@ export class AuthService {
     }
 
     const salt = crypto.randomBytes(16).toString('hex');
-    const pwHash = hashPassword(rawPassword, salt);
+    const pwHash = await hashPassword(rawPassword, salt);
 
     try {
       const created = await this.users.create({
@@ -82,12 +98,22 @@ export class AuthService {
 
   public async login(rawCallsign: unknown, rawPassword: unknown): Promise<AuthResult> {
     const callsign = sanitizeCallsign(rawCallsign);
-    if (!callsign || typeof rawPassword !== 'string' || rawPassword.length < 1 || rawPassword.length > 72) {
+    if (
+      !callsign ||
+      typeof rawPassword !== 'string' ||
+      rawPassword.length < 1 ||
+      rawPassword.length > 72
+    ) {
       return { ok: false, error: 'Invalid callsign or passcode.', status: 401 };
     }
 
     const user = await this.users.findByCallsignInsensitive(callsign);
-    if (!user || !verifyPassword(rawPassword, user.passwordSalt, user.passwordHash)) {
+    if (!user) {
+      await verifyPassword(rawPassword, DUMMY_SALT, DUMMY_HASH_HEX);
+      return { ok: false, error: 'Invalid callsign or passcode.', status: 401 };
+    }
+    const valid = await verifyPassword(rawPassword, user.passwordSalt, user.passwordHash);
+    if (!valid) {
       return { ok: false, error: 'Invalid callsign or passcode.', status: 401 };
     }
 
@@ -95,8 +121,15 @@ export class AuthService {
     return { ok: true, user: toUserDto(user), token };
   }
 
-  public async verifySession(rawToken: string | null | undefined): Promise<ServerAccountUser | null> {
-    if (!rawToken || typeof rawToken !== 'string' || rawToken.length < 16 || rawToken.length > 128) {
+  public async verifySession(
+    rawToken: string | null | undefined,
+  ): Promise<ServerAccountUser | null> {
+    if (
+      !rawToken ||
+      typeof rawToken !== 'string' ||
+      rawToken.length < 16 ||
+      rawToken.length > 128
+    ) {
       return null;
     }
 

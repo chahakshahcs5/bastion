@@ -6,10 +6,7 @@ import {
   type AttachmentAssetKey,
 } from '../assetSystem/AssetManifest';
 import type { AudioEngine } from '../audio/AudioEngine';
-import {
-  applyAttachmentsToWeapon,
-  getWeaponCustomization,
-} from '../data/AttachmentsCatalog';
+import { applyAttachmentsToWeapon, getWeaponCustomization } from '../data/AttachmentsCatalog';
 import { getWeaponById } from '../data/WeaponsCatalog';
 import type { BossHitResult } from '../enemy/BossManager';
 import type { InputSnapshot } from '../input/InputManager';
@@ -568,7 +565,9 @@ export class WeaponSystem {
         this.slots[i] = {
           weaponId: def.id,
           ammoInMag: this.getEffectiveMagSize(def),
-          reserveAmmo: refillIfChanged ? def.startReserve : Math.max(def.magSize * 2, def.startReserve),
+          reserveAmmo: refillIfChanged
+            ? def.startReserve
+            : Math.max(def.magSize * 2, def.startReserve),
         };
         if (i === this.activeSlot) activeChanged = true;
       }
@@ -680,7 +679,13 @@ export class WeaponSystem {
     const def = this.getActiveDefinition();
     const custom = this.getActiveCustomization();
     const akimbo = this.isAkimboActive(def.id);
-    this.builtModel = buildWeaponViewmodel(def, this.operator, this.sharedMaterials, custom, akimbo);
+    this.builtModel = buildWeaponViewmodel(
+      def,
+      this.operator,
+      this.sharedMaterials,
+      custom,
+      akimbo,
+    );
     this.viewmodelRoot.add(this.builtModel.group);
   }
 
@@ -689,7 +694,10 @@ export class WeaponSystem {
     for (const s of this.slots) {
       const def = getWeaponById(s.weaponId);
       if (s.reserveAmmo < def.maxReserve) {
-        s.reserveAmmo = Math.min(def.maxReserve, s.reserveAmmo + Math.ceil(def.maxReserve * fraction));
+        s.reserveAmmo = Math.min(
+          def.maxReserve,
+          s.reserveAmmo + Math.ceil(def.maxReserve * fraction),
+        );
         added = true;
       }
     }
@@ -742,10 +750,18 @@ export class WeaponSystem {
     vfx: VfxManager,
     cameraMode: CameraMode,
     tpsMuzzleWorld: THREE.Vector3 | null,
-    raycastEnemies: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => EnemyHitCheckResult | null,
+    raycastEnemies: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => EnemyHitCheckResult | null,
     explosiveBarrels: ExplosiveBarrelEntity[],
     allowSlotSwitch = true,
-    raycastDestructibles?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => DestructibleRayHit | null,
+    raycastDestructibles?: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => DestructibleRayHit | null,
     raycastBoss?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => BossHitResult | null,
     forceHideViewmodel = false,
     raycastFloodlights?: (
@@ -936,7 +952,11 @@ export class WeaponSystem {
       }
       const prevLocked = this.missileLockState.locked;
       this.missileLockState = stepMissileLock(this.missileLockState, bestId, dt, 0.85);
-      this.missileLockLabel = bestId ? bestLabel : this.missileLockState.progress > 0 ? this.missileLockLabel : '';
+      this.missileLockLabel = bestId
+        ? bestLabel
+        : this.missileLockState.progress > 0
+          ? this.missileLockLabel
+          : '';
       this.lockBeepTimer = Math.max(0, this.lockBeepTimer - dt);
       if (this.missileLockState.locked && !prevLocked) {
         audio.playMissileLock(true);
@@ -951,7 +971,8 @@ export class WeaponSystem {
     }
 
     if (def.specialMechanic === 'beam') {
-      const wantsBeam = input.fireHeld && !this.isReloading && this.meleeTimer <= 0 && slot.ammoInMag > 0;
+      const wantsBeam =
+        input.fireHeld && !this.isReloading && this.meleeTimer <= 0 && slot.ammoInMag > 0;
       this.beamHeatState = stepBeamHeat(this.beamHeatState, wantsBeam, dt);
     } else if (this.beamHeatState.heat > 0) {
       this.beamHeatState = stepBeamHeat(this.beamHeatState, false, dt);
@@ -1073,7 +1094,9 @@ export class WeaponSystem {
             origin: originTuple,
             dir: dirTuple,
             targetId: this.missileLockState.locked ? this.missileLockState.targetId : null,
-            damage: Math.round(def.damage * (player.quadDamageTimer > 0 ? 2 : 1) * this.gauntletDamageMult),
+            damage: Math.round(
+              def.damage * (player.quadDamageTimer > 0 ? 2 : 1) * this.gauntletDamageMult,
+            ),
           };
           this.recoilKickZ = 0.088;
           this.recoilKickPitch = 0.16;
@@ -1154,9 +1177,7 @@ export class WeaponSystem {
     }
     this.prevGrounded = player.grounded;
     this.landingDip = damp(this.landingDip, 0, 13, dt);
-    const targetAirBob = player.grounded
-      ? 0
-      : clamp(-player.velocity.y * 0.0055, -0.055, 0.06);
+    const targetAirBob = player.grounded ? 0 : clamp(-player.velocity.y * 0.0055, -0.055, 0.06);
     this.airBobOffset = damp(this.airBobOffset, targetAirBob, 11, dt);
 
     // Animate 3D Combat Knife diagonal slash
@@ -1172,15 +1193,14 @@ export class WeaponSystem {
 
     const hasFullScopeOverlay = isFullOpticalScope(def.scopeType, this.zoomStepIndex);
     const hideViewmodel =
-      forceHideViewmodel ||
-      cameraMode === 'tps' ||
-      (hasFullScopeOverlay && this.adsFactor > 0.72);
+      forceHideViewmodel || cameraMode === 'tps' || (hasFullScopeOverlay && this.adsFactor > 0.72);
     this.viewmodelRoot.visible = !hideViewmodel;
 
     if (!hideViewmodel) {
       const sprintTilt = player.isSprinting ? 1 : 0;
       const slideTilt = player.isSliding ? 1 : 0;
-      const meleeDip = this.meleeTimer > 0 ? Math.sin((this.meleeTimer / 0.36) * Math.PI) * 0.28 : 0;
+      const meleeDip =
+        this.meleeTimer > 0 ? Math.sin((this.meleeTimer / 0.36) * Math.PI) * 0.28 : 0;
 
       // Multi-phase tactical reload choreography (cant -> mag drop -> mag slam -> bolt rack)
       let reloadX = 0;
@@ -1352,9 +1372,17 @@ export class WeaponSystem {
     physics: PhysicsWorld,
     audio: AudioEngine,
     vfx: VfxManager,
-    raycastEnemies: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => EnemyHitCheckResult | null,
+    raycastEnemies: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => EnemyHitCheckResult | null,
     outcome: ShotOutcome,
-    raycastDestructibles?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => DestructibleRayHit | null,
+    raycastDestructibles?: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => DestructibleRayHit | null,
     raycastBoss?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => BossHitResult | null,
     tacticalCallbacks?: TacticalWeaponCallbacks,
   ): void {
@@ -1408,7 +1436,12 @@ export class WeaponSystem {
         isMelee: false,
       });
       outcome.lastShotEndPoint = pvpHit.point;
-      vfx.spawnImpactBurst(pvpHit.point, pvpHit.normal, 'headshot', isKatana ? 'energy' : 'standard');
+      vfx.spawnImpactBurst(
+        pvpHit.point,
+        pvpHit.normal,
+        'headshot',
+        isKatana ? 'energy' : 'standard',
+      );
     } else if (enemyHit) {
       this.shotsHitTotal++;
       outcome.hitEnemyId = enemyHit.enemyId;
@@ -1418,7 +1451,12 @@ export class WeaponSystem {
         outcome.shieldBashEnemyId = enemyHit.enemyId;
         outcome.shieldBashDir = dirTuple;
       }
-      vfx.spawnImpactBurst(enemyHit.point, enemyHit.normal, 'headshot', isKatana ? 'energy' : 'standard');
+      vfx.spawnImpactBurst(
+        enemyHit.point,
+        enemyHit.normal,
+        'headshot',
+        isKatana ? 'energy' : 'standard',
+      );
     } else if (genHit) {
       this.shotsHitTotal++;
       outcome.hitGeneratorId = genHit.id;
@@ -1441,10 +1479,18 @@ export class WeaponSystem {
     vfx: VfxManager,
     cameraMode: CameraMode,
     tpsMuzzleWorld: THREE.Vector3 | null,
-    raycastEnemies: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => EnemyHitCheckResult | null,
+    raycastEnemies: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => EnemyHitCheckResult | null,
     explosiveBarrels: ExplosiveBarrelEntity[],
     outcome: ShotOutcome,
-    raycastDestructibles?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => DestructibleRayHit | null,
+    raycastDestructibles?: (
+      origin: Vec3Tuple,
+      dir: Vec3Tuple,
+      maxDist: number,
+    ) => DestructibleRayHit | null,
     raycastBoss?: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => BossHitResult | null,
     raycastFloodlights?: (
       origin: Vec3Tuple,
@@ -1479,7 +1525,8 @@ export class WeaponSystem {
           ? 2.85
           : 2.35;
     this.recoilKickZ = clamp(
-      this.recoilKickZ + Math.min(0.075, def.recoilPitch * (def.category === 'shotgun' ? 2.1 : 1.5)),
+      this.recoilKickZ +
+        Math.min(0.075, def.recoilPitch * (def.category === 'shotgun' ? 2.1 : 1.5)),
       0,
       0.095,
     );
@@ -1495,11 +1542,7 @@ export class WeaponSystem {
       0.14,
     );
 
-    if (
-      def.id === 'm870_breacher' ||
-      def.id === 'spas12_tactical' ||
-      def.id === 'db_devastator'
-    ) {
+    if (def.id === 'm870_breacher' || def.id === 'spas12_tactical' || def.id === 'db_devastator') {
       this.cycleAnimType = 'pump';
       this.cycleAnimDuration = def.id === 'm870_breacher' ? 0.44 : 0.26;
       this.cycleAnimTimer = this.cycleAnimDuration;
@@ -1535,8 +1578,7 @@ export class WeaponSystem {
       }
     }
 
-    const tracerStart =
-      cameraMode === 'tps' && tpsMuzzleWorld ? tpsMuzzleWorld : this._muzzleWorld;
+    const tracerStart = cameraMode === 'tps' && tpsMuzzleWorld ? tpsMuzzleWorld : this._muzzleWorld;
 
     camera.getWorldPosition(this._rayOrigin);
     camera.getWorldDirection(this._rayDir);
@@ -1546,7 +1588,8 @@ export class WeaponSystem {
     const akimboSpreadMult = getAkimboModifiers(this.isAkimboActive(def.id)).spreadMult;
     const spreadBase =
       (def.spreadHip + (def.spreadAds - def.spreadHip) * this.adsFactor) * akimboSpreadMult;
-    const moveBonus = (player.grounded ? player.horizontalSpeed * 0.0014 : 0.016) * (1 - this.adsFactor * 0.65);
+    const moveBonus =
+      (player.grounded ? player.horizontalSpeed * 0.0014 : 0.016) * (1 - this.adsFactor * 0.65);
     const spreadRad = spreadBase + moveBonus;
 
     let anyEnemyHit = false;
@@ -1608,11 +1651,14 @@ export class WeaponSystem {
 
       // Check destructibles, shootable floodlights, Raid Shield Generators, Boss, PvP targets & regular enemies
       const destrHit = raycastDestructibles?.(originTuple, dirTuple, closestDist + 0.12) ?? null;
-      const floodlightHit = raycastFloodlights?.(originTuple, dirTuple, closestDist) ?? null;
-      const generatorHit = tacticalCallbacks?.raycastGenerators?.(originTuple, dirTuple, closestDist) ?? null;
-      const bossHit = raycastBoss?.(originTuple, dirTuple, closestDist) ?? null;
-      const enemyHit = raycastEnemies(originTuple, dirTuple, closestDist);
-      const rawPvpHit = tacticalCallbacks?.raycastPvpTarget?.(originTuple, dirTuple, closestDist) ?? null;
+      const entityLimitDist = destrHit ? Math.min(closestDist, destrHit.distance) : closestDist;
+      const floodlightHit = raycastFloodlights?.(originTuple, dirTuple, entityLimitDist) ?? null;
+      const generatorHit =
+        tacticalCallbacks?.raycastGenerators?.(originTuple, dirTuple, entityLimitDist) ?? null;
+      const bossHit = raycastBoss?.(originTuple, dirTuple, entityLimitDist) ?? null;
+      const enemyHit = raycastEnemies(originTuple, dirTuple, entityLimitDist);
+      const rawPvpHit =
+        tacticalCallbacks?.raycastPvpTarget?.(originTuple, dirTuple, entityLimitDist) ?? null;
       // In TPS mode, prevent hitting targets standing behind the player's torso between camera and player
       const pvpHit =
         rawPvpHit &&
@@ -1642,12 +1688,7 @@ export class WeaponSystem {
         endPoint = new THREE.Vector3(bossHit.point.x, bossHit.point.y, bossHit.point.z);
         const quadMult = baseQuadMult * evalAmp(bossHit.point);
         const dmg = Math.round(
-          computeDamageWithFalloff(
-            def,
-            bossHit.distance,
-            bossHit.isHeadshot,
-            effHsMult,
-          ) * quadMult,
+          computeDamageWithFalloff(def, bossHit.distance, bossHit.isHeadshot, effHsMult) * quadMult,
         );
         if (!anyEnemyHit) {
           anyEnemyHit = true;
@@ -1664,7 +1705,11 @@ export class WeaponSystem {
           bossHit.isHeadshot ? 'headshot' : 'enemy',
           weaponStyle,
         );
-      } else if (pvpHit && (!enemyHit || pvpHit.distance <= enemyHit.distance) && (!destrHit || pvpHit.distance <= destrHit.distance)) {
+      } else if (
+        pvpHit &&
+        (!enemyHit || pvpHit.distance <= enemyHit.distance) &&
+        (!destrHit || pvpHit.distance <= destrHit.distance)
+      ) {
         endPoint = new THREE.Vector3(pvpHit.point.x, pvpHit.point.y, pvpHit.point.z);
         if (!anyEnemyHit) {
           anyEnemyHit = true;
@@ -1686,12 +1731,8 @@ export class WeaponSystem {
         endPoint = new THREE.Vector3(enemyHit.point.x, enemyHit.point.y, enemyHit.point.z);
         const quadMult = baseQuadMult * evalAmp(enemyHit.point);
         const dmg = Math.round(
-          computeDamageWithFalloff(
-            def,
-            enemyHit.distance,
-            enemyHit.isHeadshot,
-            effHsMult,
-          ) * quadMult,
+          computeDamageWithFalloff(def, enemyHit.distance, enemyHit.isHeadshot, effHsMult) *
+            quadMult,
         );
         if (!anyEnemyHit) {
           anyEnemyHit = true;
@@ -1740,18 +1781,52 @@ export class WeaponSystem {
         outcome.hitDestructibleDamage += Math.round(def.damage * quadMult);
         vfx.spawnImpactBurst(destrHit.point, destrHit.normal, 'concrete', weaponStyle);
 
-        // Also allow bullet penetration straight through thin glass/crates!
+        // Allow bullet penetration straight through thin glass/crates into enemies, PvP targets, or boss
         const penStart: Vec3Tuple = {
           x: destrHit.point.x + dirTuple.x * 1.45,
           y: destrHit.point.y + dirTuple.y * 1.45,
           z: destrHit.point.z + dirTuple.z * 1.45,
         };
-        const behindHit = raycastEnemies(penStart, dirTuple, 38);
-        if (behindHit) {
+        const behindEnemy = raycastEnemies(penStart, dirTuple, 38);
+        const behindPvp = tacticalCallbacks?.raycastPvpTarget?.(penStart, dirTuple, 38) ?? null;
+        const behindBoss = raycastBoss?.(penStart, dirTuple, 38) ?? null;
+        if (behindPvp && (!behindEnemy || behindPvp.distance <= behindEnemy.distance)) {
+          if (!anyEnemyHit) {
+            anyEnemyHit = true;
+            this.shotsHitTotal++;
+          }
+          outcome.pvpHits.push({
+            targetId: behindPvp.targetId,
+            distance: destrHit.distance + 1.45 + behindPvp.distance,
+            isHeadshot: behindPvp.isHeadshot,
+            isMelee: false,
+          });
+          outcome.penetratedCover = true;
+          vfx.spawnImpactBurst(behindPvp.point, behindPvp.normal, 'enemy', weaponStyle);
+        } else if (behindBoss && (!behindEnemy || behindBoss.distance <= behindEnemy.distance)) {
           const rawDmg = computeDamageWithFalloff(
             def,
-            destrHit.distance + behindHit.distance,
-            behindHit.isHeadshot,
+            destrHit.distance + 1.45 + behindBoss.distance,
+            behindBoss.isHeadshot,
+            effHsMult,
+          );
+          const penDmg = Math.round(
+            computePenetrationDamage(rawDmg, def.penetrationPower ?? 0.65) * quadMult,
+          );
+          if (!anyEnemyHit) {
+            anyEnemyHit = true;
+            this.shotsHitTotal++;
+          }
+          outcome.hitBossDamage += penDmg;
+          outcome.hitBossHeadshot = outcome.hitBossHeadshot || behindBoss.isHeadshot;
+          if (behindBoss.plateId) outcome.hitBossPlateId = behindBoss.plateId;
+          outcome.penetratedCover = true;
+          vfx.spawnImpactBurst(behindBoss.point, behindBoss.normal, 'enemy', weaponStyle);
+        } else if (behindEnemy) {
+          const rawDmg = computeDamageWithFalloff(
+            def,
+            destrHit.distance + behindEnemy.distance,
+            behindEnemy.isHeadshot,
             this.operator.headshotBonusMult,
           );
           const penDmg = Math.round(
@@ -1761,11 +1836,11 @@ export class WeaponSystem {
             anyEnemyHit = true;
             this.shotsHitTotal++;
           }
-          outcome.hitEnemyId = behindHit.enemyId;
-          outcome.hitIsHeadshot = outcome.hitIsHeadshot || behindHit.isHeadshot;
+          outcome.hitEnemyId = behindEnemy.enemyId;
+          outcome.hitIsHeadshot = outcome.hitIsHeadshot || behindEnemy.isHeadshot;
           outcome.damageDealt += penDmg;
           outcome.penetratedCover = true;
-          vfx.spawnImpactBurst(behindHit.point, behindHit.normal, 'enemy', weaponStyle);
+          vfx.spawnImpactBurst(behindEnemy.point, behindEnemy.normal, 'enemy', weaponStyle);
         }
       } else if (worldHit) {
         endPoint = new THREE.Vector3(worldHit.point.x, worldHit.point.y, worldHit.point.z);
@@ -1791,7 +1866,21 @@ export class WeaponSystem {
             z: worldHit.point.z + dirTuple.z * skip,
           };
           const penEnemy = raycastEnemies(exitOrigin, dirTuple, 35);
-          if (penEnemy) {
+          const penPvp = tacticalCallbacks?.raycastPvpTarget?.(exitOrigin, dirTuple, 35) ?? null;
+          if (penPvp && (!penEnemy || penPvp.distance <= penEnemy.distance)) {
+            if (!anyEnemyHit) {
+              anyEnemyHit = true;
+              this.shotsHitTotal++;
+            }
+            outcome.pvpHits.push({
+              targetId: penPvp.targetId,
+              distance: worldHit.distance + skip + penPvp.distance,
+              isHeadshot: penPvp.isHeadshot,
+              isMelee: false,
+            });
+            outcome.penetratedCover = true;
+            vfx.spawnImpactBurst(penPvp.point, penPvp.normal, 'enemy', weaponStyle);
+          } else if (penEnemy) {
             const rawDmg = computeDamageWithFalloff(
               def,
               worldHit.distance + skip + penEnemy.distance,
@@ -1898,9 +1987,9 @@ export class WeaponSystem {
     widthScale = 1.0,
     maxLife = 0.075,
   ): void {
-    const tracer = this.tracerPool.acquire();
     const length = start.distanceTo(end);
     if (length < 0.2) return;
+    const tracer = this.tracerPool.acquire();
     this._mid.addVectors(start, end).multiplyScalar(0.5);
     const dir = end.clone().sub(start).normalize();
     tracer.mesh.position.copy(this._mid);

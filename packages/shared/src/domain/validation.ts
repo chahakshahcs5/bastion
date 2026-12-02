@@ -11,26 +11,26 @@ export function sanitizeCallsign(raw: unknown): string | null {
 
 export const authCredentialsSchema = z.object({
   callsign: z
-    .string()
+    .string({ error: 'Callsign must be 3-20 characters (letters, numbers, spaces, _ or -).' })
     .transform((val) => val.trim().replace(/\s+/g, ' '))
     .refine((val) => sanitizeCallsign(val) !== null, {
       message: 'Callsign must be 3-20 characters (letters, numbers, spaces, _ or -).',
     }),
   password: z
-    .string()
+    .string({ error: 'Passcode must be 6-72 characters.' })
     .min(6, 'Passcode must be 6-72 characters.')
     .max(72, 'Passcode must be 6-72 characters.'),
 });
 
 export const loginCredentialsSchema = z.object({
   callsign: z
-    .string()
+    .string({ error: 'Invalid callsign or passcode.' })
     .transform((val) => val.trim().replace(/\s+/g, ' '))
     .refine((val) => sanitizeCallsign(val) !== null, {
       message: 'Invalid callsign or passcode.',
     }),
   password: z
-    .string()
+    .string({ error: 'Invalid callsign or passcode.' })
     .min(1, 'Invalid callsign or passcode.')
     .max(72, 'Invalid callsign or passcode.'),
 });

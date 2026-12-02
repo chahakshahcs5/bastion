@@ -7,11 +7,7 @@ interface HudTopLeftStatusProps {
   onCycleSquadOrder: () => void;
 }
 
-export function HudTopLeftStatus({
-  hud,
-  compactHud,
-  onCycleSquadOrder,
-}: HudTopLeftStatusProps) {
+export function HudTopLeftStatus({ hud, compactHud, onCycleSquadOrder }: HudTopLeftStatusProps) {
   return (
     <div
       className={`absolute flex flex-col gap-1 ${
@@ -59,7 +55,12 @@ export function HudTopLeftStatus({
         ) : hud.objective.kind === 'escort' ? (
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
-              Escort Payload · {hud.objective.escortContested ? 'CONTESTED' : hud.objective.escortMoving ? 'MOVING' : 'HALTED'}
+              Escort Payload ·{' '}
+              {hud.objective.escortContested
+                ? 'CONTESTED'
+                : hud.objective.escortMoving
+                  ? 'MOVING'
+                  : 'HALTED'}
             </div>
             <div className="font-display text-lg font-bold text-zinc-100 leading-tight">
               {hud.objective.escortProgress ?? 0}% Delivered
@@ -79,7 +80,8 @@ export function HudTopLeftStatus({
         ) : hud.objective.kind === 'infected' ? (
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-orange-400">
-              Infected Horde · Barricades {hud.objective.barricadesIntact ?? 0}/{hud.objective.barricadesTotal ?? 3}
+              Infected Horde · Barricades {hud.objective.barricadesIntact ?? 0}/
+              {hud.objective.barricadesTotal ?? 3}
             </div>
             <div className="font-display text-lg font-bold text-zinc-100 leading-tight">
               Wave {hud.gauntletWave ?? hud.wave} · {hud.activeEnemies} Hostiles
@@ -88,7 +90,8 @@ export function HudTopLeftStatus({
         ) : hud.objective.kind === 'extraction' ? (
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-400">
-              Extraction Raid · Intel {hud.objective.intelCollected ?? 0}/{hud.objective.intelTotal ?? 3}
+              Extraction Raid · Intel {hud.objective.intelCollected ?? 0}/
+              {hud.objective.intelTotal ?? 3}
             </div>
             <div className="font-display text-lg font-bold text-zinc-100 leading-tight">
               {(hud.objective.intelCollected ?? 0) >= (hud.objective.intelTotal ?? 3)
@@ -144,7 +147,8 @@ export function HudTopLeftStatus({
               Last Operative · Phase {hud.stormZone.phase} · {hud.stormZone.radius}m
             </div>
             <div className="font-display text-lg font-bold text-zinc-100 leading-tight">
-              {hud.stormZone.aliveCount} Alive · Loot {hud.stormZone.lootOpened ?? 0}/{hud.stormZone.lootTotal ?? 6}
+              {hud.stormZone.aliveCount} Alive · Loot {hud.stormZone.lootOpened ?? 0}/
+              {hud.stormZone.lootTotal ?? 6}
             </div>
           </div>
         ) : hud.modeId === 'boss_raid' && hud.bossRaid?.active ? (
@@ -193,7 +197,10 @@ export function HudTopLeftStatus({
 
       {/* Domination A / B / C Zone Ownership Strip */}
       {hud.objective.kind === 'domination' && (
-        <div className="flex items-center gap-1.5 font-mono text-[11px]" data-testid="domination-zones">
+        <div
+          className="flex items-center gap-1.5 font-mono text-[11px]"
+          data-testid="domination-zones"
+        >
           {hud.objective.points.map((pt) => (
             <div
               key={pt.id}
@@ -321,7 +328,11 @@ export function HudTopLeftStatus({
           data-testid="hud-mp-roster-panel"
         >
           <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider">
-            <span className={hud.mpRoom.mode === 'pvp' ? 'text-red-400 font-bold' : 'text-sky-400 font-bold'}>
+            <span
+              className={
+                hud.mpRoom.mode === 'pvp' ? 'text-red-400 font-bold' : 'text-sky-400 font-bold'
+              }
+            >
               {hud.mpRoom.mode === 'pvp'
                 ? `PVP STANDINGS · FT${hud.mpRoom.targetPvpKills}`
                 : 'CO-OP SQUAD'}
@@ -410,7 +421,11 @@ export function HudTopLeftStatus({
                     className="px-1.5 py-1 bg-zinc-900/75 border border-zinc-800/80 space-y-0.5"
                   >
                     <div className="flex items-center justify-between gap-1 font-mono text-[9px]">
-                      <span className={ally.alive ? 'text-zinc-100 font-bold' : 'text-red-400 line-through'}>
+                      <span
+                        className={
+                          ally.alive ? 'text-zinc-100 font-bold' : 'text-red-400 line-through'
+                        }
+                      >
                         {ally.callsign}
                       </span>
                       <span className="text-zinc-400 text-[8px] truncate">{ally.stateLabel}</span>

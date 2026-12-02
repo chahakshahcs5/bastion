@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { GameEngine } from './engine/GameEngine';
 import { useGamepadNavigation } from './input/useGamepadNavigation';
 import {
@@ -38,40 +38,55 @@ import type {
 } from './types/game';
 import { INITIAL_DEBUG, INITIAL_HUD } from './data/InitialSnapshots';
 import { createDefaultProgression, loadProgression } from './utils/EconomySystem';
-import {
-  loadBestScore,
-  loadSettings,
-  sanitizeSettings,
-  saveSettings,
-} from './utils/GameRules';
+import { loadBestScore, loadSettings, sanitizeSettings, saveSettings } from './utils/GameRules';
 import { loadKeybinds } from './utils/KeybindStore';
 import type { GauntletCardDef, GauntletCardId } from './data/OperatorAbilities';
 import type { LiveRoomState } from './multiplayer/MultiplayerClient';
-import { ArenaForgeModal } from './ui/ArenaForgeModal';
-import { BootCampOverlay } from './ui/BootCampOverlay';
-import { CareerModal } from './ui/CareerModal';
-import { DebugOverlay } from './ui/DebugOverlay';
-import { EndScreenModal } from './ui/EndScreenModal';
-import { GauntletCardModal } from './ui/GauntletCardModal';
 import { HudOverlay } from './ui/HudOverlay';
-import { MissionSetupModal } from './ui/MissionSetupModal';
-import { MultiplayerLobbyModal } from './ui/MultiplayerLobbyModal';
-import { PauseModal } from './ui/PauseModal';
 import { OfflineIndicator } from './ui/PWAInstallButton';
-import { RotateDeviceOverlay } from './ui/RotateDeviceOverlay';
-import { SettingsModal } from './ui/SettingsModal';
-import { StoreModal } from './ui/StoreModal';
 import { TitleScreen } from './ui/TitleScreen';
-import { TouchControlsOverlay } from './ui/TouchControlsOverlay';
-import { TouchLayoutEditorModal } from './ui/TouchLayoutEditorModal';
-import { useMobileViewport, useWakeLock } from './utils/MobileViewport';
-import {
-  loadTouchLayout,
-  saveTouchLayout,
-  type TouchLayoutConfig,
-} from './utils/TouchLayoutStore';
+import { detectTouchCapableDevice, useMobileViewport, useWakeLock } from './utils/MobileViewport';
+import { loadTouchLayout, saveTouchLayout, type TouchLayoutConfig } from './utils/TouchLayoutStore';
 import type { RadarFootprint } from './world/WorldBuilder';
 
+const ArenaForgeModal = lazy(() =>
+  import('./ui/ArenaForgeModal').then((m) => ({ default: m.ArenaForgeModal })),
+);
+const BootCampOverlay = lazy(() =>
+  import('./ui/BootCampOverlay').then((m) => ({ default: m.BootCampOverlay })),
+);
+const CareerModal = lazy(() =>
+  import('./ui/CareerModal').then((m) => ({ default: m.CareerModal })),
+);
+const DebugOverlay = lazy(() =>
+  import('./ui/DebugOverlay').then((m) => ({ default: m.DebugOverlay })),
+);
+const EndScreenModal = lazy(() =>
+  import('./ui/EndScreenModal').then((m) => ({ default: m.EndScreenModal })),
+);
+const GauntletCardModal = lazy(() =>
+  import('./ui/GauntletCardModal').then((m) => ({ default: m.GauntletCardModal })),
+);
+const MissionSetupModal = lazy(() =>
+  import('./ui/MissionSetupModal').then((m) => ({ default: m.MissionSetupModal })),
+);
+const MultiplayerLobbyModal = lazy(() =>
+  import('./ui/MultiplayerLobbyModal').then((m) => ({ default: m.MultiplayerLobbyModal })),
+);
+const PauseModal = lazy(() => import('./ui/PauseModal').then((m) => ({ default: m.PauseModal })));
+const RotateDeviceOverlay = lazy(() =>
+  import('./ui/RotateDeviceOverlay').then((m) => ({ default: m.RotateDeviceOverlay })),
+);
+const SettingsModal = lazy(() =>
+  import('./ui/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const StoreModal = lazy(() => import('./ui/StoreModal').then((m) => ({ default: m.StoreModal })));
+const TouchControlsOverlay = lazy(() =>
+  import('./ui/TouchControlsOverlay').then((m) => ({ default: m.TouchControlsOverlay })),
+);
+const TouchLayoutEditorModal = lazy(() =>
+  import('./ui/TouchLayoutEditorModal').then((m) => ({ default: m.TouchLayoutEditorModal })),
+);
 
 const INITIAL_CAREER: CareerBundle = {
   profile: createDefaultProfile(),
@@ -183,16 +198,21 @@ export default function App() {
             const eng = engineRef.current;
             const latestCareer = eng.getCareerSnapshot();
             const latestProg = eng.getProgressionSnapshot();
-            void postGlobalLeaderboardScore({
-              prestigeLevel: latestCareer.profile.prestigeLevel ?? 0,
-              score: stats.score,
-              kills: stats.kills,
-              headshots: stats.headshots,
-              accuracyPercent: stats.accuracyPercent,
-              modeId: stats.modeId,
-              worldId: stats.worldId,
-              outcome: stats.outcome,
-            });
+            if (
+              stats.worldId !== 'target_range' &&
+              (stats.outcome === 'victory' || stats.score > 0)
+            ) {
+              void postGlobalLeaderboardScore({
+                prestigeLevel: latestCareer.profile.prestigeLevel ?? 0,
+                score: stats.score,
+                kills: stats.kills,
+                headshots: stats.headshots,
+                accuracyPercent: stats.accuracyPercent,
+                modeId: stats.modeId,
+                worldId: stats.worldId,
+                outcome: stats.outcome,
+              });
+            }
             void pushCloudSave(latestProg, latestCareer);
           }
         },
@@ -226,7 +246,7 @@ export default function App() {
     });
     const initTouch =
       initialSettings.touchControlsMode === 'on' ||
-      (initialSettings.touchControlsMode === 'auto' && mobile.isTouchCapable);
+      (initialSettings.touchControlsMode === 'auto' && detectTouchCapableDevice());
     engine.setTouchModeActive(initTouch);
     return () => {
       unsubMpRoom();
@@ -273,7 +293,14 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState, showSettings, showMissionSetup, showArenaForge, showMultiplayer, showLayoutEditor]);
+  }, [
+    gameState,
+    showSettings,
+    showMissionSetup,
+    showArenaForge,
+    showMultiplayer,
+    showLayoutEditor,
+  ]);
 
   const handleSaveTouchLayout = useCallback((nextLayout: TouchLayoutConfig) => {
     const clean = saveTouchLayout(nextLayout);
@@ -549,12 +576,9 @@ export default function App() {
     return engineRef.current?.handleStoreBuyUpgrade(upgrade) ?? '';
   }, []);
 
-  const handleBuyConsumable = useCallback(
-    (kind: 'armorRefill' | 'medkitHeal' | 'ammoResupply') => {
-      return engineRef.current?.handleStoreBuyConsumable(kind) ?? '';
-    },
-    [],
-  );
+  const handleBuyConsumable = useCallback((kind: 'armorRefill' | 'medkitHeal' | 'ammoResupply') => {
+    return engineRef.current?.handleStoreBuyConsumable(kind) ?? '';
+  }, []);
 
   const handleBuyActiveAmmo = useCallback(() => {
     return engineRef.current?.handleStoreBuyActiveAmmo() ?? '';
@@ -603,10 +627,7 @@ export default function App() {
   const handleImportCloudSave = useCallback(
     async (payload: { progression?: PlayerProgression | null; career?: CareerBundle | null }) => {
       if (!engineRef.current) return 'Engine not ready.';
-      await engineRef.current.importCloudSave(
-        payload.progression ?? null,
-        payload.career ?? null,
-      );
+      await engineRef.current.importCloudSave(payload.progression ?? null, payload.career ?? null);
       return 'Loaded cloud save from Server DB!';
     },
     [],
@@ -680,260 +701,270 @@ export default function App() {
       <OfflineIndicator />
 
       {/* Title Screen */}
-      {gameState === 'title' && !showSettings && !showMissionSetup && !showArenaForge && !showMultiplayer && (
-        <TitleScreen
-          bestScore={bestScore}
-          credits={progression.credits}
-          careerXp={career.profile.xp}
-          prestigeLevel={career.profile.prestigeLevel ?? 0}
-          callsign={career.profile.callsign}
-          serverCallsign={serverUser?.callsign ?? null}
-          mpLobbyRoom={mpLobbyRoom}
-          worldId={matchConfig.worldId}
-          modeId={matchConfig.modeId}
-          levelNumber={matchConfig.levelNumber}
-          mutators={matchConfig.mutators}
-          bootCampCompleted={Boolean(progression.bootCampCompleted)}
-          weather={settings.weather}
-          gamepadConnected={gamepadInfo.connected}
-          gamepadName={gamepadInfo.name}
-          gamepadPermissionBlocked={gamepadInfo.permissionBlocked}
-          touchActive={touchControlsActive}
-          isFullscreen={mobile.isFullscreen}
-          isCompactHeight={mobile.isCompactHeight}
-          menuMusicEnabled={settings.menuMusicEnabled}
-          muted={settings.muted}
-          onToggleMenuMusic={handleToggleMenuMusic}
-          onToggleFullscreen={() => void mobile.toggleFullscreen()}
-          onStart={handleStart}
-          onStartBootCamp={handleStartBootCamp}
-          onOpenMissionSetup={() => setShowMissionSetup(true)}
-          onOpenArenaForge={() => setShowArenaForge(true)}
-          onOpenMultiplayer={() => setShowMultiplayer(true)}
-          onLeaveMultiplayer={handleLeaveMultiplayer}
-          onOpenStore={handleOpenStore}
-          onOpenCareer={handleOpenCareer}
-          onOpenSettings={() => setShowSettings(true)}
-        />
-      )}
+      {gameState === 'title' &&
+        !showSettings &&
+        !showMissionSetup &&
+        !showArenaForge &&
+        !showMultiplayer && (
+          <TitleScreen
+            bestScore={bestScore}
+            credits={progression.credits}
+            careerXp={career.profile.xp}
+            prestigeLevel={career.profile.prestigeLevel ?? 0}
+            callsign={career.profile.callsign}
+            serverCallsign={serverUser?.callsign ?? null}
+            mpLobbyRoom={mpLobbyRoom}
+            worldId={matchConfig.worldId}
+            modeId={matchConfig.modeId}
+            levelNumber={matchConfig.levelNumber}
+            mutators={matchConfig.mutators}
+            bootCampCompleted={Boolean(progression.bootCampCompleted)}
+            weather={settings.weather}
+            gamepadConnected={gamepadInfo.connected}
+            gamepadName={gamepadInfo.name}
+            gamepadPermissionBlocked={gamepadInfo.permissionBlocked}
+            touchActive={touchControlsActive}
+            isFullscreen={mobile.isFullscreen}
+            isCompactHeight={mobile.isCompactHeight}
+            menuMusicEnabled={settings.menuMusicEnabled}
+            muted={settings.muted}
+            onToggleMenuMusic={handleToggleMenuMusic}
+            onToggleFullscreen={() => void mobile.toggleFullscreen()}
+            onStart={handleStart}
+            onStartBootCamp={handleStartBootCamp}
+            onOpenMissionSetup={() => setShowMissionSetup(true)}
+            onOpenArenaForge={() => setShowArenaForge(true)}
+            onOpenMultiplayer={() => setShowMultiplayer(true)}
+            onLeaveMultiplayer={handleLeaveMultiplayer}
+            onOpenStore={handleOpenStore}
+            onOpenCareer={handleOpenCareer}
+            onOpenSettings={() => setShowSettings(true)}
+          />
+        )}
 
-      {/* Custom Arena Forge Sandbox Map Editor */}
-      {gameState === 'title' && showArenaForge && !showSettings && (
-        <ArenaForgeModal
-          onDeployArena={handleDeployCustomArena}
-          onClose={() => setShowArenaForge(false)}
-        />
-      )}
+      {/* Lazy-loaded Modals & Overlays */}
+      <Suspense fallback={null}>
+        {/* Custom Arena Forge Sandbox Map Editor */}
+        {gameState === 'title' && showArenaForge && !showSettings && (
+          <ArenaForgeModal
+            onDeployArena={handleDeployCustomArena}
+            onClose={() => setShowArenaForge(false)}
+          />
+        )}
 
-      {/* Live WebSocket Co-op & PvP Multiplayer Lobby */}
-      {gameState === 'title' && showMultiplayer && !showSettings && engineRef.current && (
-        <MultiplayerLobbyModal
-          client={engineRef.current.getMultiplayerClient()}
-          callsign={serverUser?.callsign ?? career.profile.callsign}
-          operatorId={progression.equippedOperatorId}
-          weaponId={progression.loadout[0]}
-          defaultWorldId={matchConfig.worldId}
-          onLaunchMatch={handleLaunchMultiplayerMatch}
-          onClose={() => setShowMultiplayer(false)}
-        />
-      )}
+        {/* Live WebSocket Co-op & PvP Multiplayer Lobby */}
+        {gameState === 'title' && showMultiplayer && !showSettings && engineRef.current && (
+          <MultiplayerLobbyModal
+            client={engineRef.current.getMultiplayerClient()}
+            callsign={serverUser?.callsign ?? career.profile.callsign}
+            operatorId={progression.equippedOperatorId}
+            weaponId={progression.loadout[0]}
+            defaultWorldId={matchConfig.worldId}
+            onLaunchMatch={handleLaunchMultiplayerMatch}
+            onClose={() => setShowMultiplayer(false)}
+          />
+        )}
 
-      {/* Dedicated Mission Configuration Modal (8 Arenas, 13 Modes, 8 Weathers, 10 Levels, 5 Mutators) */}
-      {gameState === 'title' && showMissionSetup && !showSettings && (
-        <MissionSetupModal
-          worldId={matchConfig.worldId}
-          modeId={matchConfig.modeId}
-          levelNumber={matchConfig.levelNumber}
-          weather={settings.weather}
-          highestLevel={progression.highestLevel}
-          levelStars={progression.levelStars ?? {}}
-          mutators={matchConfig.mutators}
-          gamepadConnected={gamepadInfo.connected}
-          onSelectWorld={handleSelectWorld}
-          onSelectMode={handleSelectMode}
-          onSelectLevel={handleSelectLevel}
-          onSelectWeather={handleSelectWeather}
-          onToggleMutator={handleToggleMutator}
-          onClearMutators={handleClearMutators}
-          onDeploy={handleStart}
-          onClose={() => setShowMissionSetup(false)}
-        />
-      )}
+        {/* Dedicated Mission Configuration Modal (8 Arenas, 13 Modes, 8 Weathers, 10 Levels, 5 Mutators) */}
+        {gameState === 'title' && showMissionSetup && !showSettings && (
+          <MissionSetupModal
+            worldId={matchConfig.worldId}
+            modeId={matchConfig.modeId}
+            levelNumber={matchConfig.levelNumber}
+            weather={settings.weather}
+            highestLevel={progression.highestLevel}
+            levelStars={progression.levelStars ?? {}}
+            mutators={matchConfig.mutators}
+            gamepadConnected={gamepadInfo.connected}
+            onSelectWorld={handleSelectWorld}
+            onSelectMode={handleSelectMode}
+            onSelectLevel={handleSelectLevel}
+            onSelectWeather={handleSelectWeather}
+            onToggleMutator={handleToggleMutator}
+            onClearMutators={handleClearMutators}
+            onDeploy={handleStart}
+            onClose={() => setShowMissionSetup(false)}
+          />
+        )}
 
-      {/* Active Gameplay HUD */}
-      {gameState === 'playing' && (
-        <HudOverlay
-          hud={hud}
-          radarFootprints={radarFootprints}
-          muted={settings.muted}
-          showDebugFps={settings.showDebugFps}
-          touchActive={touchControlsActive}
-          touchLayout={touchLayout}
-          isCompactHeight={mobile.isCompactHeight}
-          isFullscreen={mobile.isFullscreen}
-          onToggleFullscreen={() => void mobile.toggleFullscreen()}
-          onSelectWeaponSlot={handleSelectWeaponSlot}
-          onUseGadget={handleUseGadget}
-          onTriggerAbility={handleTriggerAbility}
-          onTriggerArmorPlate={handleTriggerArmorPlate}
-          onTriggerGrapple={handleTriggerGrapple}
-          onToggleFpvDrone={handleToggleFpvDrone}
-          onTriggerPing={handleTriggerPing}
-          onCycleSquadOrder={handleCycleSquadOrder}
-          onTriggerScorestreak={handleTriggerScorestreak}
-          onSkipKillcam={handleSkipKillcam}
-          onToggleCameraMode={handleToggleCameraMode}
-          onToggleNightVision={handleToggleNightVision}
-          onToggleFlashlight={handleToggleFlashlight}
-          onToggleAltFire={handleToggleAltFire}
-          onDeployAWall={handleDeployAWall}
-          onPlantBreach={handlePlantBreach}
-          onOpenStore={handleOpenStore}
-          onToggleMute={handleToggleMute}
-          onToggleDebug={handleToggleDebug}
-          onPause={handlePause}
-        />
-      )}
+        {/* Active Gameplay HUD */}
+        {gameState === 'playing' && (
+          <HudOverlay
+            hud={hud}
+            radarFootprints={radarFootprints}
+            muted={settings.muted}
+            showDebugFps={settings.showDebugFps}
+            touchActive={touchControlsActive}
+            touchLayout={touchLayout}
+            isCompactHeight={mobile.isCompactHeight}
+            isFullscreen={mobile.isFullscreen}
+            onToggleFullscreen={() => void mobile.toggleFullscreen()}
+            onSelectWeaponSlot={handleSelectWeaponSlot}
+            onUseGadget={handleUseGadget}
+            onTriggerAbility={handleTriggerAbility}
+            onTriggerArmorPlate={handleTriggerArmorPlate}
+            onTriggerGrapple={handleTriggerGrapple}
+            onToggleFpvDrone={handleToggleFpvDrone}
+            onTriggerPing={handleTriggerPing}
+            onCycleSquadOrder={handleCycleSquadOrder}
+            onTriggerScorestreak={handleTriggerScorestreak}
+            onSkipKillcam={handleSkipKillcam}
+            onToggleCameraMode={handleToggleCameraMode}
+            onToggleNightVision={handleToggleNightVision}
+            onToggleFlashlight={handleToggleFlashlight}
+            onToggleAltFire={handleToggleAltFire}
+            onDeployAWall={handleDeployAWall}
+            onPlantBreach={handlePlantBreach}
+            onOpenStore={handleOpenStore}
+            onToggleMute={handleToggleMute}
+            onToggleDebug={handleToggleDebug}
+            onPause={handlePause}
+          />
+        )}
 
-      {/* Roguelike Gauntlet 3-Card Upgrade Picker */}
-      {gameState === 'playing' && gauntletChoices.length > 0 && (
-        <GauntletCardModal
-          waveCleared={hud.gauntletWave ?? hud.wave}
-          choices={gauntletChoices}
-          ownedCards={hud.gauntletCards ?? []}
-          onSelectCard={handleSelectGauntletCard}
-        />
-      )}
+        {/* Roguelike Gauntlet 3-Card Upgrade Picker */}
+        {gameState === 'playing' && gauntletChoices.length > 0 && (
+          <GauntletCardModal
+            waveCleared={hud.gauntletWave ?? hud.wave}
+            choices={gauntletChoices}
+            ownedCards={hud.gauntletCards ?? []}
+            onSelectCard={handleSelectGauntletCard}
+          />
+        )}
 
-      {/* Interactive Guided 5-Step Boot Camp Overlay */}
-      {gameState === 'playing' && hud.bootCamp.active && (
-        <BootCampOverlay
-          bootCamp={hud.bootCamp}
-          touchActive={touchControlsActive}
-          onDismiss={handleDismissBootCamp}
-        />
-      )}
+        {/* Interactive Guided 5-Step Boot Camp Overlay */}
+        {gameState === 'playing' && hud.bootCamp.active && (
+          <BootCampOverlay
+            bootCamp={hud.bootCamp}
+            touchActive={touchControlsActive}
+            onDismiss={handleDismissBootCamp}
+          />
+        )}
 
-      {/* Ergonomic Multi-Touch FPS/TPS Controls for Android / Mobile Browsers */}
-      {gameState === 'playing' && touchControlsActive && (
-        <TouchControlsOverlay
-          input={engineRef.current?.getInputManager() ?? null}
-          hud={hud}
-          layout={touchLayout}
-          onUnlockAudio={handleUnlockAudio}
-        />
-      )}
+        {/* Ergonomic Multi-Touch FPS/TPS Controls for Android / Mobile Browsers */}
+        {gameState === 'playing' && touchControlsActive && (
+          <TouchControlsOverlay
+            input={engineRef.current?.getInputManager() ?? null}
+            hud={hud}
+            layout={touchLayout}
+            onUnlockAudio={handleUnlockAudio}
+          />
+        )}
 
-      {/* Debug Performance Overlay */}
-      {settings.showDebugFps && gameState !== 'title' && <DebugOverlay debug={debug} />}
+        {/* Debug Performance Overlay */}
+        {settings.showDebugFps && gameState !== 'title' && <DebugOverlay debug={debug} />}
 
-      {/* Tactical Armory Store Modal */}
-      {gameState === 'store' && (
-        <StoreModal
-          progression={progression}
-          inMatch={storeOpenedFromMatch}
-          activeWeaponId={hud.weaponId}
-          autoBuyAmmo={settings.autoBuyAmmo}
-          onBuyWeapon={handleBuyWeapon}
-          onEquipWeapon={handleEquipWeapon}
-          onBuyThrowable={handleBuyThrowable}
-          onBuyGadget={handleBuyGadget}
-          onBuyOrEquipAttachment={handleBuyOrEquipAttachment}
-          onBuyOrEquipOperator={handleBuyOrEquipOperator}
-          onBuyUpgrade={handleBuyUpgrade}
-          onBuyConsumable={handleBuyConsumable}
-          onBuyActiveAmmo={handleBuyActiveAmmo}
-          onToggleAutoBuyAmmo={handleToggleAutoBuyAmmo}
-          onSelectPreset={handleSelectPreset}
-          onRenamePreset={handleRenamePreset}
-          onTogglePerk={handleTogglePerk}
-          onClose={handleCloseStore}
-        />
-      )}
+        {/* Tactical Armory Store Modal */}
+        {gameState === 'store' && (
+          <StoreModal
+            progression={progression}
+            inMatch={storeOpenedFromMatch}
+            activeWeaponId={hud.weaponId}
+            autoBuyAmmo={settings.autoBuyAmmo}
+            onBuyWeapon={handleBuyWeapon}
+            onEquipWeapon={handleEquipWeapon}
+            onBuyThrowable={handleBuyThrowable}
+            onBuyGadget={handleBuyGadget}
+            onBuyOrEquipAttachment={handleBuyOrEquipAttachment}
+            onBuyOrEquipOperator={handleBuyOrEquipOperator}
+            onBuyUpgrade={handleBuyUpgrade}
+            onBuyConsumable={handleBuyConsumable}
+            onBuyActiveAmmo={handleBuyActiveAmmo}
+            onToggleAutoBuyAmmo={handleToggleAutoBuyAmmo}
+            onSelectPreset={handleSelectPreset}
+            onRenamePreset={handleRenamePreset}
+            onTogglePerk={handleTogglePerk}
+            onClose={handleCloseStore}
+          />
+        )}
 
-      {/* Local IndexedDB + Server SQLite Career & Leaderboard Modal */}
-      {gameState === 'career' && (
-        <CareerModal
-          career={career}
-          progression={progression}
-          credits={progression.credits}
-          serverUser={serverUser}
-          onServerUserChange={setServerUser}
-          onImportCloudSave={handleImportCloudSave}
-          onEnterPrestige={handleEnterPrestige}
-          onUpdateCallsign={handleUpdateCallsign}
-          onClaimContract={handleClaimContract}
-          onExportJson={handleExportCareerJson}
-          onImportJson={handleImportCareerJson}
-          onClose={handleCloseCareer}
-        />
-      )}
+        {/* Local IndexedDB + Server SQLite Career & Leaderboard Modal */}
+        {gameState === 'career' && (
+          <CareerModal
+            career={career}
+            progression={progression}
+            credits={progression.credits}
+            serverUser={serverUser}
+            onServerUserChange={setServerUser}
+            onImportCloudSave={handleImportCloudSave}
+            onEnterPrestige={handleEnterPrestige}
+            onUpdateCallsign={handleUpdateCallsign}
+            onClaimContract={handleClaimContract}
+            onExportJson={handleExportCareerJson}
+            onImportJson={handleImportCareerJson}
+            onClose={handleCloseCareer}
+          />
+        )}
 
-      {/* Pause Modal */}
-      {gameState === 'paused' && !showSettings && !showLayoutEditor && (
-        <PauseModal
-          cameraMode={settings.cameraMode}
-          isFullscreen={mobile.isFullscreen}
-          mpRoom={hud.mpRoom}
-          onToggleFullscreen={() => void mobile.toggleFullscreen()}
-          onOpenLayoutEditor={() => setShowLayoutEditor(true)}
-          onResume={handleResume}
-          onOpenStore={handleOpenStore}
-          onToggleCameraMode={handleToggleCameraMode}
-          onOpenSettings={() => setShowSettings(true)}
-          onRestart={handleRestartMatch}
-          onMainMenu={handleMainMenu}
-        />
-      )}
+        {/* Pause Modal */}
+        {gameState === 'paused' && !showSettings && !showLayoutEditor && (
+          <PauseModal
+            cameraMode={settings.cameraMode}
+            isFullscreen={mobile.isFullscreen}
+            mpRoom={hud.mpRoom}
+            onToggleFullscreen={() => void mobile.toggleFullscreen()}
+            onOpenLayoutEditor={() => setShowLayoutEditor(true)}
+            onResume={handleResume}
+            onOpenStore={handleOpenStore}
+            onToggleCameraMode={handleToggleCameraMode}
+            onOpenSettings={() => setShowSettings(true)}
+            onRestart={handleRestartMatch}
+            onMainMenu={handleMainMenu}
+          />
+        )}
 
-      {/* Settings Modal */}
-      {showSettings && !showLayoutEditor && (
-        <SettingsModal
-          settings={settings}
-          keybinds={keybinds}
-          isFullscreen={mobile.isFullscreen}
-          onToggleFullscreen={() => void mobile.toggleFullscreen()}
-          onOpenLayoutEditor={() => setShowLayoutEditor(true)}
-          onChange={handleSettingsChange}
-          onChangeKeybinds={handleChangeKeybinds}
-          onResetKeybinds={handleResetKeybinds}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
+        {/* Settings Modal */}
+        {showSettings && !showLayoutEditor && (
+          <SettingsModal
+            settings={settings}
+            keybinds={keybinds}
+            isFullscreen={mobile.isFullscreen}
+            onToggleFullscreen={() => void mobile.toggleFullscreen()}
+            onOpenLayoutEditor={() => setShowLayoutEditor(true)}
+            onChange={handleSettingsChange}
+            onChangeKeybinds={handleChangeKeybinds}
+            onResetKeybinds={handleResetKeybinds}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
 
-      {/* Interactive Drag-and-Drop Touch & HUD Layout Customizer */}
-      {showLayoutEditor && (
-        <TouchLayoutEditorModal
-          initialLayout={touchLayout}
-          onSave={handleSaveTouchLayout}
-          onCancel={() => setShowLayoutEditor(false)}
-        />
-      )}
+        {/* Interactive Drag-and-Drop Touch & HUD Layout Customizer */}
+        {showLayoutEditor && (
+          <TouchLayoutEditorModal
+            initialLayout={touchLayout}
+            onSave={handleSaveTouchLayout}
+            onCancel={() => setShowLayoutEditor(false)}
+          />
+        )}
 
-      {/* Victory / Defeat End Screen */}
-      {(gameState === 'victory' || gameState === 'defeat') && runStats && (
-        <EndScreenModal
-          stats={runStats}
-          mpIsHost={
-            !runStats.mpMode ||
-            (mpLobbyRoom
-              ? mpLobbyRoom.hostId === engineRef.current?.getMultiplayerClient().playerId
-              : (hud.mpRoom?.isHost ?? false))
-          }
-          onPlayAgain={handleRestartMatch}
-          onNextLevel={handleNextLevel}
-          onOpenStore={handleOpenStore}
-          onMainMenu={handleMainMenu}
-        />
-      )}
+        {/* Victory / Defeat End Screen */}
+        {(gameState === 'victory' || gameState === 'defeat') && runStats && (
+          <EndScreenModal
+            stats={runStats}
+            mpIsHost={
+              !runStats.mpMode ||
+              (mpLobbyRoom
+                ? mpLobbyRoom.hostId === engineRef.current?.getMultiplayerClient().playerId
+                : (hud.mpRoom?.isHost ?? false))
+            }
+            onPlayAgain={handleRestartMatch}
+            onNextLevel={handleNextLevel}
+            onOpenStore={handleOpenStore}
+            onMainMenu={handleMainMenu}
+          />
+        )}
 
-      {/* Portrait Rotate-to-Landscape Prompt during active gameplay on Mobile Phones */}
-      {mobile.isPortrait && mobile.viewportWidth < 920 && !portraitDismissed && gameState === 'playing' && (
-        <RotateDeviceOverlay
-          onEnterFullscreenLandscape={() => void mobile.enterFullscreenLandscape()}
-          onDismiss={() => setPortraitDismissed(true)}
-        />
-      )}
+        {/* Portrait Rotate-to-Landscape Prompt during active gameplay on Mobile Phones */}
+        {mobile.isPortrait &&
+          mobile.viewportWidth < 920 &&
+          !portraitDismissed &&
+          gameState === 'playing' && (
+            <RotateDeviceOverlay
+              onEnterFullscreenLandscape={() => void mobile.enterFullscreenLandscape()}
+              onDismiss={() => setPortraitDismissed(true)}
+            />
+          )}
+      </Suspense>
     </div>
   );
 }

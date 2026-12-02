@@ -308,6 +308,9 @@ export class InputManager {
     this.touchCycleThrowableJustPressed = false;
     this.touchZoomCycleJustPressed = false;
     this.touchBuyAmmoJustPressed = false;
+    this.touchAltFireJustPressed = false;
+    this.touchAWallJustPressed = false;
+    this.touchBreachC4JustPressed = false;
     this.touchSlotSwitch = null;
     this.touchGadgetUse = null;
     this.touchLeanDir = 0;
@@ -329,8 +332,7 @@ export class InputManager {
     if (document.pointerLockElement === this.pointerLockElement) return;
     try {
       const result = this.pointerLockElement.requestPointerLock?.() as unknown as
-        | Promise<void>
-        | undefined;
+        Promise<void> | undefined;
       if (result && typeof result.catch === 'function') {
         result.catch(() => {
           // Ignore pointer lock rejection in headless/non-gesture contexts
@@ -367,7 +369,10 @@ export class InputManager {
       typeof navigator.vibrate === 'function'
     ) {
       const intensity = Math.max(weak, strong);
-      const ms = Math.max(10, Math.min(75, Math.round(durationMs * 0.45 * Math.max(0.4, intensity))));
+      const ms = Math.max(
+        10,
+        Math.min(75, Math.round(durationMs * 0.45 * Math.max(0.4, intensity))),
+      );
       try {
         navigator.vibrate(ms);
       } catch {
@@ -527,8 +532,7 @@ export class InputManager {
 
     // Optional keyboard look fallback ([ / ]) for accessibility & non-pointerlock testing
     const keyTurn =
-      (this.heldKeys.has('BracketRight') ? 14 : 0) -
-      (this.heldKeys.has('BracketLeft') ? 14 : 0);
+      (this.heldKeys.has('BracketRight') ? 14 : 0) - (this.heldKeys.has('BracketLeft') ? 14 : 0);
 
     let slotSwitchIndex: number | null = this.touchSlotSwitch;
     if (this.justPressedKeys.has('Digit1')) slotSwitchIndex = 0;
@@ -546,9 +550,7 @@ export class InputManager {
     const wheelDelta = rawWheel !== 0 ? rawWheel : (gp?.cycleWeaponDir ?? 0);
 
     const aimHeld = this.mouseRightDown || Boolean(gp?.adsHeld) || this.touchAimHeld;
-    const gyroDelta = this.isPlayingCheck()
-      ? this.gyro.consumeDelta(aimHeld)
-      : { dx: 0, dy: 0 };
+    const gyroDelta = this.isPlayingCheck() ? this.gyro.consumeDelta(aimHeld) : { dx: 0, dy: 0 };
 
     // Scale touch drag pixels to match natural pointer-lock turn feel
     const touchLookScale = 1.65 * touchSensitivity;
@@ -592,12 +594,10 @@ export class InputManager {
         Boolean(gp?.meleeJustPressed) ||
         this.touchMeleeJustPressed,
       inspectJustPressed: this.justPressedKeys.has('KeyI'),
-      interactHeld:
-        this.heldKeys.has('KeyE') || Boolean(gp?.defuseHeld) || this.touchInteractHeld,
-      interactJustPressed:
-        this.justPressedKeys.has('KeyE') || this.touchInteractJustPressed,
+      interactHeld: this.heldKeys.has('KeyE') || Boolean(gp?.defuseHeld) || this.touchInteractHeld,
+      interactJustPressed: this.justPressedKeys.has('KeyE') || this.touchInteractJustPressed,
       abilityJustPressed:
-        this.justPressedKeys.has('KeyX') ||
+        this.justPressedKeys.has(kb.operatorAbility) ||
         this.touchAbilityJustPressed ||
         (Boolean(gp?.throwJustPressed) && Boolean(gp?.meleeJustPressed)),
       throwJustPressed:
@@ -621,8 +621,7 @@ export class InputManager {
       wheelDelta,
       nightVisionJustPressed: this.justPressedKeys.has('KeyN'),
       flashlightJustPressed: this.justPressedKeys.has('KeyL'),
-      storeToggleJustPressed:
-        this.justPressedKeys.has(kb.armory) || Boolean(gp?.storeJustPressed),
+      storeToggleJustPressed: this.justPressedKeys.has(kb.armory) || Boolean(gp?.storeJustPressed),
       cameraToggleJustPressed:
         this.justPressedKeys.has(kb.cameraToggle) || Boolean(gp?.cameraToggleJustPressed),
       pauseJustPressed:
@@ -632,33 +631,23 @@ export class InputManager {
       debugToggleJustPressed:
         this.justPressedKeys.has('F3') || this.justPressedKeys.has('Backquote'),
       muteJustPressed: this.justPressedKeys.has('KeyM'),
-      lookDeltaX:
-        this.accumMouseX +
-        keyTurn +
-        this.touchLookX * touchLookScale +
-        gyroDelta.dx,
-      lookDeltaY:
-        this.accumMouseY +
-        this.touchLookY * touchLookScale +
-        gyroDelta.dy,
+      lookDeltaX: this.accumMouseX + keyTurn + this.touchLookX * touchLookScale + gyroDelta.dx,
+      lookDeltaY: this.accumMouseY + this.touchLookY * touchLookScale + gyroDelta.dy,
       gamepadLookDeltaX: gp?.lookDeltaX ?? 0,
       gamepadLookDeltaY: gp?.lookDeltaY ?? 0,
       isPointerLocked: this.isPointerLocked(),
       gamepadConnected: Boolean(gp?.connected || this.gamepad.isConnected()),
-      armorPlateJustPressed:
-        this.justPressedKeys.has('KeyH') || this.touchArmorPlateJustPressed,
+      armorPlateJustPressed: this.justPressedKeys.has('KeyH') || this.touchArmorPlateJustPressed,
       grappleJustPressed:
         this.justPressedKeys.has('KeyJ') ||
         this.justPressedKeys.has('AltLeft') ||
         this.touchGrappleJustPressed,
-      droneToggleJustPressed:
-        this.justPressedKeys.has('KeyY') || this.touchDroneToggleJustPressed,
+      droneToggleJustPressed: this.justPressedKeys.has('KeyY') || this.touchDroneToggleJustPressed,
       pingJustPressed:
         this.mouseMiddleJustPressed ||
         this.justPressedKeys.has('KeyO') ||
         this.touchPingJustPressed,
-      squadOrderJustPressed:
-        this.justPressedKeys.has('KeyK') || this.touchSquadOrderJustPressed,
+      squadOrderJustPressed: this.justPressedKeys.has('KeyK') || this.touchSquadOrderJustPressed,
       scorestreakIndex:
         this.touchScorestreakIndex !== null
           ? this.touchScorestreakIndex
@@ -671,10 +660,8 @@ export class InputManager {
                 : null,
       altFireToggleJustPressed:
         this.justPressedKeys.has('Semicolon') || this.touchAltFireJustPressed,
-      deployAWallJustPressed:
-        this.justPressedKeys.has('Comma') || this.touchAWallJustPressed,
-      breachC4JustPressed:
-        this.justPressedKeys.has('Period') || this.touchBreachC4JustPressed,
+      deployAWallJustPressed: this.justPressedKeys.has('Comma') || this.touchAWallJustPressed,
+      breachC4JustPressed: this.justPressedKeys.has('Period') || this.touchBreachC4JustPressed,
     };
 
     // Reset single-frame edge triggers & deltas

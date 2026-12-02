@@ -6,9 +6,7 @@ import {
 } from '@bastion/shared';
 import type { SaveRepository } from '../repositories/save.repository.js';
 
-export type SaveUpsertResult =
-  | { ok: true; updatedAt: number }
-  | { ok: false; error: string };
+export type SaveUpsertResult = { ok: true; updatedAt: number } | { ok: false; error: string };
 
 export class SyncService {
   constructor(private readonly saves: SaveRepository) {}

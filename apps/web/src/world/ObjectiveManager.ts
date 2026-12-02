@@ -2,12 +2,7 @@ import * as THREE from 'three';
 import { assetManager, disposeObjectSafe } from '../assetSystem/AssetManager';
 import { ASSET_MANIFEST } from '../assetSystem/AssetManifest';
 import type { AudioEngine } from '../audio/AudioEngine';
-import type {
-  GameModeId,
-  ObjectiveHudState,
-  RadarBlip,
-  Vec3Tuple,
-} from '../types/game';
+import type { GameModeId, ObjectiveHudState, RadarBlip, Vec3Tuple } from '../types/game';
 import { stepEscortPayloadProgress, stepKothHill } from '../utils/GameplayFeaturesLogic';
 import { clamp, dist3D } from '../utils/MathUtils';
 
@@ -211,7 +206,12 @@ export class ObjectiveManager {
       );
       m.position.set(intelPositions[i].x, intelPositions[i].y, intelPositions[i].z);
       this.extractionGroup.add(m);
-      this.intelCrates.push({ id: `intel_${i}`, pos: intelPositions[i], collected: false, mesh: m });
+      this.intelCrates.push({
+        id: `intel_${i}`,
+        pos: intelPositions[i],
+        collected: false,
+        mesh: m,
+      });
     }
     this.flareZoneMesh = new THREE.Mesh(
       new THREE.RingGeometry(3.1, 3.6, 32),
@@ -282,7 +282,10 @@ export class ObjectiveManager {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const kothBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.75, 11, 14), this.kothBeaconMat);
+    const kothBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.75, 11, 14),
+      this.kothBeaconMat,
+    );
     kothBeacon.position.y = 5.5;
     this.kothGroup.add(kothRing, kothBeacon);
     this.group.add(this.kothGroup);
@@ -294,7 +297,11 @@ export class ObjectiveManager {
       { x: 7.5, y: 0, z: 9.5 },
     ];
     for (let i = 0; i < barricadeCoords.length; i++) {
-      const mat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75, metalness: 0.25 });
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xb45309,
+        roughness: 0.75,
+        metalness: 0.25,
+      });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.35, 0.45), mat);
       mesh.position.set(barricadeCoords[i].x, 0.68, barricadeCoords[i].z);
       this.infectedGroup.add(mesh);
@@ -402,8 +409,7 @@ export class ObjectiveManager {
   }
 
   private syncPointColors(p: DomPoint): void {
-    const col =
-      p.owner === 'player' ? 0x22c55e : p.owner === 'enemy' ? 0xef4444 : 0x94a3b8;
+    const col = p.owner === 'player' ? 0x22c55e : p.owner === 'enemy' ? 0xef4444 : 0x94a3b8;
     p.ringMat.color.setHex(col);
     p.beaconMat.color.setHex(col);
   }
@@ -606,7 +612,8 @@ export class ObjectiveManager {
     }
 
     if (this.modeId === 'infected') {
-      if (this.mysteryBoxCooldown > 0) this.mysteryBoxCooldown = Math.max(0, this.mysteryBoxCooldown - dt);
+      if (this.mysteryBoxCooldown > 0)
+        this.mysteryBoxCooldown = Math.max(0, this.mysteryBoxCooldown - dt);
 
       // Nearby infected chew down barricades
       for (const b of this.barricades) {
@@ -639,7 +646,11 @@ export class ObjectiveManager {
           playerCredits >= MYSTERY_BOX_COST
             ? `[E] MYSTERY WEAPON BOX ($${MYSTERY_BOX_COST} CR)`
             : `MYSTERY WEAPON BOX — NEED $${MYSTERY_BOX_COST} CR`;
-        if (interactJustPressed && this.mysteryBoxCooldown <= 0 && playerCredits >= MYSTERY_BOX_COST) {
+        if (
+          interactJustPressed &&
+          this.mysteryBoxCooldown <= 0 &&
+          playerCredits >= MYSTERY_BOX_COST
+        ) {
           this.mysteryBoxCooldown = 1.2;
           callbacks.onMysteryBoxRoll?.();
         }
@@ -750,10 +761,7 @@ export class ObjectiveManager {
         bombDefused: false,
         kothHillLabel: hill.label,
         kothRotateSec: Math.ceil(this.kothRotateSec),
-        objectiveBearingRad: Math.atan2(
-          -(hill.pos.x - playerPos.x),
-          -(hill.pos.z - playerPos.z),
-        ),
+        objectiveBearingRad: Math.atan2(-(hill.pos.x - playerPos.x), -(hill.pos.z - playerPos.z)),
       };
     }
 
@@ -816,21 +824,43 @@ export class ObjectiveManager {
     if (this.modeId === 'extraction') {
       const blips: RadarBlip[] = this.intelCrates
         .filter((c) => !c.collected)
-        .map((c) => ({ x: c.pos.x, z: c.pos.z, kind: 'objective', label: 'INT', owner: 'neutral' }));
+        .map((c) => ({
+          x: c.pos.x,
+          z: c.pos.z,
+          kind: 'objective',
+          label: 'INT',
+          owner: 'neutral',
+        }));
       if (this.intelCollected >= this.intelCrates.length) {
-        blips.push({ x: this.flareZonePos.x, z: this.flareZonePos.z, kind: 'objective', label: 'EXT', owner: 'player' });
+        blips.push({
+          x: this.flareZonePos.x,
+          z: this.flareZonePos.z,
+          kind: 'objective',
+          label: 'EXT',
+          owner: 'player',
+        });
       }
       return blips;
     }
     if (this.modeId === 'escort') {
-      return [{ x: this.escortPos.x, z: this.escortPos.z, kind: 'objective', label: 'APC', owner: 'player' }];
+      return [
+        {
+          x: this.escortPos.x,
+          z: this.escortPos.z,
+          kind: 'objective',
+          label: 'APC',
+          owner: 'player',
+        },
+      ];
     }
     if (this.modeId === 'koth') {
       const hill = KOTH_HILLS[this.kothHillIndex % KOTH_HILLS.length];
       return [{ x: hill.pos.x, z: hill.pos.z, kind: 'objective', label: 'HILL', owner: 'neutral' }];
     }
     if (this.modeId === 'infected') {
-      return [{ x: this.mysteryBoxPos.x, z: this.mysteryBoxPos.z, kind: 'supply_drop', label: 'BOX' }];
+      return [
+        { x: this.mysteryBoxPos.x, z: this.mysteryBoxPos.z, kind: 'supply_drop', label: 'BOX' },
+      ];
     }
     return [];
   }

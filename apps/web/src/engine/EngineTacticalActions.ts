@@ -9,10 +9,7 @@ import { saveProgression } from '../utils/EconomySystem';
 import { computeGauntletModifiers, tryActivateAbility } from '../utils/GameplayFeaturesLogic';
 import { dist3D } from '../utils/MathUtils';
 import { classifyPingTarget } from '../utils/NextWaveLogic';
-import {
-  ARMOR_PLATE_DURATION_SEC,
-  canStartArmorPlating,
-} from '../utils/TacticalSystemsLogic';
+import { ARMOR_PLATE_DURATION_SEC, canStartArmorPlating } from '../utils/TacticalSystemsLogic';
 import type { EngineContext } from './EngineContext';
 
 export function startBootCamp(ctx: EngineContext, requestLock = true): void {
@@ -79,7 +76,9 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
   if (!res.activated) {
     const ab = getOperatorAbility(state.abilityRuntime.operatorId);
     ctx.audio.playEmptyClick();
-    ctx.showPickupNotice(`${ab.name.toUpperCase()} CHARGING (${Math.floor(state.abilityRuntime.charge)}%)`);
+    ctx.showPickupNotice(
+      `${ab.name.toUpperCase()} CHARGING (${Math.floor(state.abilityRuntime.charge)}%)`,
+    );
     return false;
   }
   state.abilityRuntime = res.next;
@@ -103,9 +102,12 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
       break;
     case 'striker': {
       const mpMode = state.activeMpRoom?.mode;
-      const isNonHostCoop = mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
+      const isNonHostCoop =
+        mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
       if (mpMode === 'pvp') {
-        const pvpTargets = ctx.remotePlayers.findPlayersInRadius(ctx.player.position, 28).slice(0, 3);
+        const pvpTargets = ctx.remotePlayers
+          .findPlayersInRadius(ctx.player.position, 28)
+          .slice(0, 3);
         for (const t of pvpTargets) {
           ctx.vfx.spawnExplosion(t.position, 4.0);
           ctx.mpClient.sendPvpHit({
@@ -147,7 +149,12 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
             });
           } else {
             const bRes = ctx.boss.damageBoss(180, ctx.vfx, ctx.audio);
-            ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+            ctx.handleBossDamageResult(
+              bRes.killed,
+              bRes.enteredPhase2,
+              ab.name,
+              bRes.shatteredPlateLabel,
+            );
           }
         }
       }
@@ -177,7 +184,8 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
       break;
     case 'ronin': {
       const mpMode = state.activeMpRoom?.mode;
-      const isNonHostCoop = mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
+      const isNonHostCoop =
+        mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
       state.activeTimeScale = 0.5;
       const fwdX = -Math.sin(ctx.player.yaw);
       const fwdZ = -Math.cos(ctx.player.yaw);
@@ -214,7 +222,10 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
             }
           }
         }
-        if (ctx.boss.isActive() && dist3D(ctx.player.position, ctx.boss.getWorldPosition()) <= 9.0) {
+        if (
+          ctx.boss.isActive() &&
+          dist3D(ctx.player.position, ctx.boss.getWorldPosition()) <= 9.0
+        ) {
           if (isNonHostCoop) {
             ctx.mpClient.sendCoopEvent({
               kind: 'boss_hit',
@@ -224,7 +235,12 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
             });
           } else {
             const bRes = ctx.boss.damageBoss(220, ctx.vfx, ctx.audio);
-            ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+            ctx.handleBossDamageResult(
+              bRes.killed,
+              bRes.enteredPhase2,
+              ab.name,
+              bRes.shatteredPlateLabel,
+            );
           }
         }
       }
@@ -247,7 +263,10 @@ export function selectGauntletCard(ctx: EngineContext, cardId: GauntletCardId): 
   state.gauntletOwnedCards.push(cardId);
   state.pendingGauntletChoices = [];
   state.gauntletMods = computeGauntletModifiers(state.gauntletOwnedCards);
-  ctx.player.setGauntletMobility(state.gauntletMods.extraAirJumps, state.gauntletMods.speedBonusMult);
+  ctx.player.setGauntletMobility(
+    state.gauntletMods.extraAirJumps,
+    state.gauntletMods.speedBonusMult,
+  );
   ctx.weapon.setGauntletMultipliers(
     state.gauntletMods.weaponDamageMult,
     state.gauntletMods.headshotBonusMult,

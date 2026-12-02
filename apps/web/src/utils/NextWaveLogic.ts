@@ -164,11 +164,7 @@ export function formatWeaponOverclockHud(state: WeaponOverclockState): WeaponOve
   const roman = state.tier === 2 ? 'MK.III' : 'MK.II';
   const elLabel = state.element.toUpperCase();
   const accentHex =
-    state.element === 'incendiary'
-      ? '#f97316'
-      : state.element === 'cryo'
-        ? '#38bdf8'
-        : '#a855f7';
+    state.element === 'incendiary' ? '#f97316' : state.element === 'cryo' ? '#38bdf8' : '#a855f7';
   return {
     tier: state.tier,
     element: state.element,
@@ -346,9 +342,17 @@ export function stepFpvDrone(
   const speed = 15.5;
 
   const nextPos: Vec3Tuple = {
-    x: clamp(state.position.x + (fwdX * input.forward + rightX * input.right) * speed * dt, -42, 42),
+    x: clamp(
+      state.position.x + (fwdX * input.forward + rightX * input.right) * speed * dt,
+      -42,
+      42,
+    ),
     y: clamp(state.position.y + input.upDown * 9.5 * dt, 1.2, 22),
-    z: clamp(state.position.z + (fwdZ * input.forward + rightZ * input.right) * speed * dt, -42, 42),
+    z: clamp(
+      state.position.z + (fwdZ * input.forward + rightZ * input.right) * speed * dt,
+      -42,
+      42,
+    ),
   };
 
   return {

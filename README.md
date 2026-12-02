@@ -96,7 +96,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-- **Web App**: `http://localhost:5173` (proxies `/api` and `/ws` to `http://127.0.0.1:3001`)
+- **Web App**: `http://localhost:5173` (proxies `/api` and `/ws` to `http://localhost:3001`)
 - **API Server**: `http://localhost:3001` (`GET /api/health`)
 
 ---
@@ -116,19 +116,19 @@ docker compose up --build -d
 
 ## Workspace Commands
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Build `@bastion/shared` and start `@bastion/web` + `@bastion/api` in watch mode |
-| `pnpm dev:web` | Start only the frontend Vite dev server |
-| `pnpm dev:api` | Start only the backend API + WebSocket server |
-| `pnpm build` | Build `@bastion/shared`, `@bastion/api`, and `@bastion/web` |
-| `pnpm typecheck` | Run TypeScript typechecking across all workspaces |
-| `pnpm lint` | Run ESLint across all workspaces |
-| `pnpm test` | Run unit and HTTP/WebSocket tests across `web` and `api` |
-| `pnpm format` / `pnpm format:check` | Format or verify formatting with Prettier |
-| `pnpm db:generate` | Generate Drizzle SQL migrations from `apps/api/src/db/schema.ts` |
-| `pnpm db:migrate` | Apply pending Drizzle SQL migrations to PostgreSQL |
-| `pnpm db:seed` | Seed default global leaderboard entries |
+| Command                             | Description                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Build `@bastion/shared` and start `@bastion/web` + `@bastion/api` in watch mode |
+| `pnpm dev:web`                      | Start only the frontend Vite dev server                                         |
+| `pnpm dev:api`                      | Start only the backend API + WebSocket server                                   |
+| `pnpm build`                        | Build `@bastion/shared`, `@bastion/api`, and `@bastion/web`                     |
+| `pnpm typecheck`                    | Run TypeScript typechecking across all workspaces                               |
+| `pnpm lint`                         | Run ESLint across all workspaces                                                |
+| `pnpm test`                         | Run unit and HTTP/WebSocket tests across `web` and `api`                        |
+| `pnpm format` / `pnpm format:check` | Format or verify formatting with Prettier                                       |
+| `pnpm db:generate`                  | Generate Drizzle SQL migrations from `apps/api/src/db/schema.ts`                |
+| `pnpm db:migrate`                   | Apply pending Drizzle SQL migrations to PostgreSQL                              |
+| `pnpm db:seed`                      | Seed default global leaderboard entries                                         |
 
 ---
 
@@ -136,15 +136,17 @@ docker compose up --build -d
 
 See [`.env.example`](.env.example) for the full template:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `NODE_ENV` | `development` | Runtime mode (`development` \| `test` \| `production`) |
-| `PORT` | `3001` | HTTP & WebSocket server port for `apps/api` |
-| `HOST` | `0.0.0.0` | Bind address for `apps/api` |
-| `DATABASE_URL` | `postgresql://bastion:bastion_dev_password@localhost:5432/bastion` | PostgreSQL connection string |
-| `DATABASE_SSL_REJECT_UNAUTHORIZED` | auto (`false` for `sslmode=require`, `true` for `verify-full`) | Optional TLS verification override |
-| `DATABASE_SSL_CA` | — | Optional CA certificate path or inline PEM for Postgres TLS |
-| `CORS_ORIGIN` | `http://localhost:5173` | Allowed origin(s) for `apps/api` |
-| `VITE_API_URL` | `""` (same-origin `/api`) | Optional standalone API base URL for `apps/web` |
-| `VITE_WS_URL` | `""` (same-origin `/ws`) | Optional standalone WebSocket URL for `apps/web` |
-| `VITE_DEV_API_TARGET` | `http://localhost:3001` | Vite dev server proxy target |
+| Variable                           | Default                                                            | Purpose                                                            |
+| ---------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `NODE_ENV`                         | `development`                                                      | Runtime mode (`development` \| `test` \| `production`)             |
+| `PORT`                             | `3001`                                                             | HTTP & WebSocket server port for `apps/api`                        |
+| `HOST`                             | `0.0.0.0`                                                          | Bind address for `apps/api`                                        |
+| `DATABASE_URL`                     | `postgresql://bastion:bastion_dev_password@localhost:5432/bastion` | PostgreSQL connection string                                       |
+| `DATABASE_SSL_REJECT_UNAUTHORIZED` | auto (`false` for `sslmode=require`, `true` for `verify-full`)     | Optional TLS verification override                                 |
+| `DATABASE_SSL_CA`                  | —                                                                  | Optional CA certificate path or inline PEM for Postgres TLS        |
+| `CORS_ORIGIN`                      | `http://localhost:5173`                                            | Allowed origin(s) for `apps/api`                                   |
+| `TRUST_PROXY`                      | `1`                                                                | Express `trust proxy` depth (`false`, `true`, integer, or CIDR/IP) |
+| `AUTH_RATE_LIMIT_MAX`              | `20`                                                               | Max auth requests per IP per `RATE_LIMIT_WINDOW_MS`                |
+| `VITE_API_URL`                     | `""` (same-origin `/api`)                                          | Optional standalone API base URL for `apps/web`                    |
+| `VITE_WS_URL`                      | `""` (same-origin `/ws`)                                           | Optional standalone WebSocket URL for `apps/web`                   |
+| `VITE_DEV_API_TARGET`              | `http://localhost:3001`                                            | Vite dev server proxy target                                       |

@@ -548,7 +548,10 @@ export class NextWaveArenaManager {
       return { attached: false };
     }
     if (this.grappleCooldownSec > 0) {
-      return { attached: false, reason: `Grapple recharging (${this.grappleCooldownSec.toFixed(1)}s)` };
+      return {
+        attached: false,
+        reason: `Grapple recharging (${this.grappleCooldownSec.toFixed(1)}s)`,
+      };
     }
     const res = findGrappleAnchor(eyeOrigin, lookDir, boxes);
     if (!res.hit || !res.anchor) {
@@ -577,7 +580,10 @@ export class NextWaveArenaManager {
     this.grappleAnchorOrb.visible = false;
   }
 
-  public stepActiveGrapple(playerPos: Vec3Tuple, dt: number): { nextPos: Vec3Tuple; finished: boolean } | null {
+  public stepActiveGrapple(
+    playerPos: Vec3Tuple,
+    dt: number,
+  ): { nextPos: Vec3Tuple; finished: boolean } | null {
     if (!this.grappleActive || !this.grappleAnchor) return null;
     this.grappleElapsed += dt;
     const step = stepGrapplePull(playerPos, this.grappleAnchor, dt);
@@ -614,10 +620,7 @@ export class NextWaveArenaManager {
     return this.droneState.active;
   }
 
-  public toggleDrone(
-    playerPos: Vec3Tuple,
-    playerYaw: number,
-  ): { active: boolean; notice: string } {
+  public toggleDrone(playerPos: Vec3Tuple, playerYaw: number): { active: boolean; notice: string } {
     if (this.droneState.active) {
       this.droneState = {
         ...this.droneState,
@@ -648,9 +651,7 @@ export class NextWaveArenaManager {
     };
   }
 
-  public detonateDrone(
-    onBlast: (pos: Vec3Tuple, radius: number, damage: number) => void,
-  ): boolean {
+  public detonateDrone(onBlast: (pos: Vec3Tuple, radius: number, damage: number) => void): boolean {
     if (!this.droneState.active) return false;
     const blastPos = { ...this.droneState.position };
     this.droneState = {
@@ -919,7 +920,12 @@ export class NextWaveArenaManager {
     // Dynamic Day-to-Night cycle & floodlight dark pockets
     this.cycleElapsedSec += dt;
     const evalData = evaluateDayNightCycle(this.cycleElapsedSec);
-    const inDark = isPlayerInDarkPocket(playerPos, this.floodlights, evalData.darkness, flashlightOn);
+    const inDark = isPlayerInDarkPocket(
+      playerPos,
+      this.floodlights,
+      evalData.darkness,
+      flashlightOn,
+    );
     this.lastDayCycleHud = buildDayCycleHud(evalData, this.floodlights, inDark);
 
     // Storm Zone & Tiered Loot Crates ("Last Operative Standing")
@@ -1017,9 +1023,7 @@ export class NextWaveArenaManager {
   }
 
   public getNearestPoiLabelAt(point: Vec3Tuple): string | null {
-    if (
-      Math.hypot(point.x - this.benchPosition.x, point.z - this.benchPosition.z) <= 3.2
-    ) {
+    if (Math.hypot(point.x - this.benchPosition.x, point.z - this.benchPosition.z) <= 3.2) {
       return 'OVERCLOCK BENCH';
     }
     for (const c of this.lootCrates) {

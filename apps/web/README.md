@@ -15,6 +15,6 @@ pnpm --filter @bastion/web test       # Run frontend unit & asset manifest tests
 ## Notes
 
 - Static 3D `.glb` models, PBR textures, skyboxes, and audio assets live in `public/assets/`.
-- In development, Vite proxies `/api` and `/ws` to `VITE_DEV_API_TARGET` (`http://127.0.0.1:3001`).
+- In development, Vite proxies `/api` and `/ws` to `VITE_DEV_API_TARGET` (`http://localhost:3001`).
 - In Docker/Nginx production (`nginx.conf`), Nginx serves `dist/` and proxies `/api/` and `/ws` to `api:3001`.
 - For standalone static hosting, set `VITE_API_URL` and `VITE_WS_URL` at build time.

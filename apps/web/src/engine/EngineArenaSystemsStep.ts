@@ -58,7 +58,11 @@ export function stepPlayerAndInteractive(
       if (state.platingTimer <= 0) {
         state.platingTimer = 0;
         ctx.player.isPlating = false;
-        const res = applyArmorPlateRestore(ctx.player.armor, ctx.player.maxArmor, state.armorPlates);
+        const res = applyArmorPlateRestore(
+          ctx.player.armor,
+          ctx.player.maxArmor,
+          state.armorPlates,
+        );
         ctx.player.armor = res.armor;
         state.armorPlates = res.armorPlates;
         ctx.audio.playPickup('armor');
@@ -176,7 +180,12 @@ export function stepPlayerAndInteractive(
     ctx.fireHeavyMountedShot(interEvents.turretFiredOrigin, interEvents.turretFiredDir, 38, false);
   }
   if (interEvents.vehicleCannonOrigin && interEvents.vehicleCannonDir) {
-    ctx.fireHeavyMountedShot(interEvents.vehicleCannonOrigin, interEvents.vehicleCannonDir, 165, true);
+    ctx.fireHeavyMountedShot(
+      interEvents.vehicleCannonOrigin,
+      interEvents.vehicleCannonDir,
+      165,
+      true,
+    );
   }
 
   if (ctx.player.damageTakenTotal > prevDamageTaken) {
@@ -378,7 +387,11 @@ export function stepWorldSystemsAndEnemies(
 
   // Weapon Overclock Bench [E]
   let benchPrompt: string | null = null;
-  if (!state.isDowned && !droneActive && ctx.nextWave.isPlayerNearOverclockBench(ctx.player.position)) {
+  if (
+    !state.isDowned &&
+    !droneActive &&
+    ctx.nextWave.isPlayerNearOverclockBench(ctx.player.position)
+  ) {
     const curOc = ctx.weapon.getActiveOverclockState();
     if (curOc.tier < 2) {
       const nextTier = (curOc.tier + 1) as 1 | 2;
@@ -712,11 +725,7 @@ export function stepWorldSystemsAndEnemies(
   if (state.isDowned) {
     state.bleedoutSec = Math.max(0, state.bleedoutSec - simDt);
     if (inputSnap.interactHeld && state.selfReviveKits > 0) {
-      state.reviveProgress = clamp(
-        state.reviveProgress + simDt / SELF_REVIVE_DURATION_SEC,
-        0,
-        1,
-      );
+      state.reviveProgress = clamp(state.reviveProgress + simDt / SELF_REVIVE_DURATION_SEC, 0, 1);
       if (state.reviveProgress >= 1) {
         const rec = applySelfReviveRecovery(
           ctx.player.maxHealth,
@@ -788,7 +797,9 @@ export function stepWorldSystemsAndEnemies(
       const bonus = 220 + state.wave * 80;
       ctx.awardCredits(bonus);
       ctx.audio.playWaveClear();
-      ctx.showPickupNotice(`HORDE WAVE ${state.wave} REPELLED (+$${bonus} CR) · REPAIR BARRICADES!`);
+      ctx.showPickupNotice(
+        `HORDE WAVE ${state.wave} REPELLED (+$${bonus} CR) · REPAIR BARRICADES!`,
+      );
     }
   }
 
@@ -820,9 +831,7 @@ export function stepWorldSystemsAndEnemies(
         const waveBonus = 250 + state.wave * 100;
         ctx.awardCredits(waveBonus);
         ctx.audio.playWaveClear();
-        ctx.showPickupNotice(
-          `WAVE ${state.wave} CLEARED (+$${waveBonus}) · PRESS [B] FOR STORE`,
-        );
+        ctx.showPickupNotice(`WAVE ${state.wave} CLEARED (+$${waveBonus}) · PRESS [B] FOR STORE`);
       }
     }
   }
@@ -877,9 +886,7 @@ export function stepWorldSystemsAndEnemies(
     }
 
     const anyHumanActive =
-      state.isDowned ||
-      ctx.player.health > 0 ||
-      ctx.remotePlayers.getAliveCoopTargets().length > 0;
+      state.isDowned || ctx.player.health > 0 || ctx.remotePlayers.getAliveCoopTargets().length > 0;
     if (!anyHumanActive) {
       ctx.mpClient.sendCoopMatchEnd('defeat');
       ctx.finishMatch('defeat');

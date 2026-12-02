@@ -100,14 +100,8 @@ describe('HTTP API routes & WebSocket gateway', () => {
     assert.equal(boardRes.body.entries[0].callsign, 'Ghost_01');
 
     // Logout revokes token
-    await request(app)
-      .post('/api/auth/logout')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(200);
-    await request(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(401);
+    await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
 
     // Unknown API route returns 404 JSON
     const notFound = await request(app).get('/api/does-not-exist').expect(404);
@@ -180,7 +174,9 @@ describe('HTTP API routes & WebSocket gateway', () => {
         ws: WebSocket;
         welcome: { playerId: string; reconnectToken: string };
         queue: Array<Record<string, unknown>>;
-        nextMessage: (predicate: (m: Record<string, unknown>) => boolean) => Promise<Record<string, unknown>>;
+        nextMessage: (
+          predicate: (m: Record<string, unknown>) => boolean,
+        ) => Promise<Record<string, unknown>>;
       }>((resolve, reject) => {
         const ws = new WebSocket(wsUrl);
         const queue: Array<Record<string, unknown>> = [];
@@ -281,6 +277,16 @@ describe('HTTP API routes & WebSocket gateway', () => {
         (m) => m.type === 'room_state' && (m.room as { code: string }).code === roomCode,
       );
       assert.equal((migratedState.room as { hostId: string }).hostId, guest.welcome.playerId);
+
+      // Expired / unknown resume token returns session_expired cleanly without crashing server
+      reconnectedGuest.ws.send(
+        JSON.stringify({
+          type: 'resume_session',
+          reconnectToken: 'invalid_expired_token_1234',
+        }),
+      );
+      const expired = await reconnectedGuest.nextMessage((m) => m.type === 'session_expired');
+      assert.equal(expired.type, 'session_expired');
     } finally {
       host.ws.close();
       guest.ws.close();
@@ -288,5 +294,50 @@ describe('HTTP API routes & WebSocket gateway', () => {
       await gateway.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it('rejects invalid Zod payloads cleanly across auth, sync, and leaderboard routes', async () => {
+    const { app } = createTestServerApp(true);
+
+    // Invalid registration returns 400
+    await request(app)
+      .post('/api/auth/register')
+      .send({ callsign: 'x', password: '123' })
+      .expect(400);
+
+    // Invalid login returns 401
+    await request(app).post('/api/auth/login').send({ callsign: '!!', password: '' }).expect(401);
+
+    const regRes = await request(app)
+      .post('/api/auth/register')
+      .send({ callsign: 'Validator_1', password: 'password123' })
+      .expect(201);
+    const token = regRes.body.token as string;
+
+    // Invalid array payload on PUT /api/sync returns 400
+    await request(app)
+      .put('/api/sync')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ progression: ['bad'] })
+      .expect(400);
+
+    // Invalid leaderboard query limit returns 400
+    await request(app).get('/api/leaderboard?limit=999').expect(400);
+
+    // Headshots exceeding kills on POST /api/leaderboard returns 400
+    await request(app)
+      .post('/api/leaderboard')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        prestigeLevel: 0,
+        score: 500,
+        kills: 2,
+        headshots: 5,
+        accuracyPercent: 50,
+        modeId: 'elimination',
+        worldId: 'bastion_courtyard',
+        outcome: 'victory',
+      })
+      .expect(400);
   });
 });

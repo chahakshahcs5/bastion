@@ -59,10 +59,7 @@ import { SquadAllyManager } from '../world/SquadAllyManager';
 import { TacticalExpansionManager } from '../world/TacticalExpansionManager';
 import { WeatherManager } from '../world/WeatherManager';
 import { buildProceduralWorld, type BuiltWorldData } from '../world/WorldBuilder';
-import {
-  stepPlayerAndInteractive,
-  stepWorldSystemsAndEnemies,
-} from './EngineArenaSystemsStep';
+import { stepPlayerAndInteractive, stepWorldSystemsAndEnemies } from './EngineArenaSystemsStep';
 import {
   applyPickup,
   applyRadialExplosion,
@@ -364,7 +361,8 @@ export class GameEngine {
         handleBossDamageResult(this.ctx, killed, enteredPhase2, sourceName, shatteredPlateLabel),
       applyRadialExplosion: (center, radius, maxDamage, sourceName, weaponIdForPvp) =>
         applyRadialExplosion(this.ctx, center, radius, maxDamage, sourceName, weaponIdForPvp),
-      damageExplosiveBarrel: (barrelId, damage) => damageExplosiveBarrel(this.ctx, barrelId, damage),
+      damageExplosiveBarrel: (barrelId, damage) =>
+        damageExplosiveBarrel(this.ctx, barrelId, damage),
       fireHeavyMountedShot: (origin, dir, damage, explosiveCannon) =>
         fireHeavyMountedShot(this.ctx, origin, dir, damage, explosiveCannon),
       applyPickup: (type) => applyPickup(this.ctx, type),
@@ -653,7 +651,11 @@ export class GameEngine {
           `HIT BY ${payload.attackerCallsign.toUpperCase()} (-${payload.damage} DMG)`,
         );
       }
-    } else if (payload.attackerId === localId && payload.killed && this.state.gameState === 'playing') {
+    } else if (
+      payload.attackerId === localId &&
+      payload.killed &&
+      this.state.gameState === 'playing'
+    ) {
       this.state.kills++;
       this.state.streak++;
       this.state.maxStreakRun = Math.max(this.state.maxStreakRun, this.state.streak);
@@ -772,10 +774,12 @@ export class GameEngine {
 
     switch (ev.kind) {
       case 'enemy_hit': {
+        const attackerPos =
+          this.remotePlayers.getPlayerPosition(payload.senderId) ?? this.player.position;
         const dmgRes = this.enemies.damageEnemy(
           ev.enemyId,
           ev.damage,
-          this.player.position,
+          attackerPos,
           ev.impulseDir,
           5.4,
         );
@@ -797,17 +801,37 @@ export class GameEngine {
       }
       case 'boss_hit': {
         const bRes = this.boss.damageBoss(ev.damage, this.vfx, this.audio, ev.plateId);
+        const byRemote = payload.senderId !== localId;
+        if (bRes.killed && byRemote) {
+          this.mpClient.sendCoopEvent({
+            kind: 'kill_credit',
+            killerId: payload.senderId,
+            victimLabel: this.boss.getBossName(),
+            weaponName: ev.weaponName,
+            isHeadshot: false,
+            bountyCredits: 600,
+            scoreValue: 1000,
+            position: this.boss.getWorldPosition(),
+          });
+        }
         handleBossDamageResult(
           this.ctx,
           bRes.killed,
           bRes.enteredPhase2,
           ev.weaponName,
           bRes.shatteredPlateLabel,
+          !byRemote,
+          byRemote ? payload.senderCallsign : undefined,
         );
         break;
       }
       case 'destructible_hit':
-        this.destructibles.damageDestructible(ev.destructibleId, ev.damage, this.physics, this.audio);
+        this.destructibles.damageDestructible(
+          ev.destructibleId,
+          ev.damage,
+          this.physics,
+          this.audio,
+        );
         break;
       case 'barrel_hit':
         damageExplosiveBarrel(this.ctx, ev.barrelId, ev.damage);
@@ -1256,8 +1280,7 @@ export class GameEngine {
     if (this.state.disposed) return;
 
     const isHidden = typeof document !== 'undefined' && document.hidden;
-    const isModalPaused =
-      this.state.gameState !== 'playing' && this.state.gameState !== 'title';
+    const isModalPaused = this.state.gameState !== 'playing' && this.state.gameState !== 'title';
 
     if (isHidden) {
       this.idleTimerId = window.setTimeout(() => {

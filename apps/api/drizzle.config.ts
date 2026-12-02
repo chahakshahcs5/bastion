@@ -7,10 +7,7 @@ import { defineConfig } from 'drizzle-kit';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-for (const candidate of [
-  path.resolve(__dirname, '../../.env'),
-  path.resolve(__dirname, '.env'),
-]) {
+for (const candidate of [path.resolve(__dirname, '../../.env'), path.resolve(__dirname, '.env')]) {
   if (fs.existsSync(candidate)) {
     dotenv.config({ path: candidate, override: false });
   }

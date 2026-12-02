@@ -5,7 +5,10 @@ import type { AuthService } from '../services/auth.service.js';
 export function createAuthController(authService: AuthService) {
   return {
     register: async (req: Request, res: Response): Promise<void> => {
-      const body = (req.body ?? {}) as { callsign?: unknown; password?: unknown };
+      const body = (res.locals.validatedBody ?? req.body ?? {}) as {
+        callsign?: unknown;
+        password?: unknown;
+      };
       const result = await authService.register(body.callsign, body.password);
       if (!result.ok) {
         res.status(result.status).json({ ok: false, error: result.error });
@@ -15,7 +18,10 @@ export function createAuthController(authService: AuthService) {
     },
 
     login: async (req: Request, res: Response): Promise<void> => {
-      const body = (req.body ?? {}) as { callsign?: unknown; password?: unknown };
+      const body = (res.locals.validatedBody ?? req.body ?? {}) as {
+        callsign?: unknown;
+        password?: unknown;
+      };
       const result = await authService.login(body.callsign, body.password);
       if (!result.ok) {
         res.status(result.status).json({ ok: false, error: result.error });

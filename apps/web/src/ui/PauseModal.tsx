@@ -44,7 +44,8 @@ export function PauseModal({
           </h2>
           {inMp && mpRoom ? (
             <p className="font-mono text-[10px] text-sky-300 mt-1 uppercase">
-              Live {mpRoom.mode.toUpperCase()} Room {mpRoom.roomCode} · {mpRoom.playerCount}P (match continues live)
+              Live {mpRoom.mode.toUpperCase()} Room {mpRoom.roomCode} · {mpRoom.playerCount}P (match
+              continues live)
             </p>
           ) : (
             <p className="font-mono text-[11px] text-zinc-400 mt-1 modal-hide-short">
@@ -74,7 +75,7 @@ export function PauseModal({
               onClick={onToggleCameraMode}
               className="w-full py-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-700 cursor-pointer"
             >
-              Camera: {cameraMode === 'fps' ? 'First-Person (FPS)' : 'Third-Person (TPS)'} [V]
+              Camera: {cameraMode === 'fps' ? 'First-Person (FPS)' : 'Third-Person (TPS)'} [\]
             </button>
             <button
               type="button"
@@ -123,9 +124,8 @@ export function PauseModal({
             Controller: <span className="text-zinc-200">L-Stick</span> Move ·{' '}
             <span className="text-zinc-200">R-Stick</span> Look ·{' '}
             <span className="text-zinc-200">RT</span> Fire ·{' '}
-            <span className="text-zinc-200">LT</span> Aim ·{' '}
-            <span className="text-zinc-200">A</span> Jump ·{' '}
-            <span className="text-zinc-200">X</span> Reload (Remap in Settings)
+            <span className="text-zinc-200">LT</span> Aim · <span className="text-zinc-200">A</span>{' '}
+            Jump · <span className="text-zinc-200">X</span> Reload (Remap in Settings)
           </div>
         </div>
       </div>

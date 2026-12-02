@@ -121,9 +121,10 @@ export function createInitialScorestreakState(): ScorestreakHudState {
   };
 }
 
-export function advanceScorestreakOnKill(
-  prev: ScorestreakHudState,
-): { next: ScorestreakHudState; newlyUnlocked: ScorestreakId | null } {
+export function advanceScorestreakOnKill(prev: ScorestreakHudState): {
+  next: ScorestreakHudState;
+  newlyUnlocked: ScorestreakId | null;
+} {
   const streakKills = prev.streakKills + 1;
   let newlyUnlocked: ScorestreakId | null = null;
   let empReady = prev.empReady;
@@ -250,9 +251,11 @@ export interface ExtractionPureState {
   extracted: boolean;
 }
 
-export function collectExtractionIntel(
-  state: ExtractionPureState,
-): { next: ExtractionPureState; flareActivated: boolean; creditBonus: number } {
+export function collectExtractionIntel(state: ExtractionPureState): {
+  next: ExtractionPureState;
+  flareActivated: boolean;
+  creditBonus: number;
+} {
   if (state.extracted) {
     return { next: state, flareActivated: false, creditBonus: 0 };
   }

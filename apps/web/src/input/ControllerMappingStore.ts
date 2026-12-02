@@ -6,11 +6,7 @@
  */
 
 export type ControllerAxisLayoutId =
-  | 'auto'
-  | 'standard'
-  | 'directinput_25'
-  | 'hid_34'
-  | 'generic_32';
+  'auto' | 'standard' | 'directinput_25' | 'hid_34' | 'generic_32';
 
 export type ControllerBindingSource =
   | { kind: 'button'; index: number }
@@ -117,7 +113,12 @@ export function sanitizeControllerMapping(raw: unknown): ControllerCustomMapping
     for (const [k, v] of Object.entries(obj.actions as Record<string, unknown>)) {
       if (!VALID_ACTIONS.has(k as ControllerRemapAction) || !v || typeof v !== 'object') continue;
       const src = v as Record<string, unknown>;
-      if (src.kind === 'button' && typeof src.index === 'number' && src.index >= 0 && src.index <= 31) {
+      if (
+        src.kind === 'button' &&
+        typeof src.index === 'number' &&
+        src.index >= 0 &&
+        src.index <= 31
+      ) {
         actions[k as ControllerRemapAction] = {
           kind: 'button',
           index: Math.floor(src.index),
@@ -133,7 +134,8 @@ export function sanitizeControllerMapping(raw: unknown): ControllerCustomMapping
           kind: 'axis',
           index: Math.floor(src.index),
           direction: src.direction,
-          restValue: typeof src.restValue === 'number' && Number.isFinite(src.restValue) ? src.restValue : 0,
+          restValue:
+            typeof src.restValue === 'number' && Number.isFinite(src.restValue) ? src.restValue : 0,
         };
       }
     }

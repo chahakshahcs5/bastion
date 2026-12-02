@@ -62,10 +62,7 @@ export function buildExplosiveBarrel(
   fallback.add(band);
 
   // Top filler cap
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8),
-    materials.steelTrim,
-  );
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), materials.steelTrim);
   cap.position.set(0.14, 1.14, 0.05);
   fallback.add(cap);
 
@@ -133,11 +130,17 @@ export function buildArmoredAPC(
   fallback.add(glass);
 
   // Roof remote turret + barrel
-  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.34, 8), materials.steelDark);
+  const turret = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.52, 0.62, 0.34, 8),
+    materials.steelDark,
+  );
   turret.position.set(0, 2.28, -0.2);
   fallback.add(turret);
 
-  const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 1.85, 8), materials.steelTrim);
+  const cannon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.08, 1.85, 8),
+    materials.steelTrim,
+  );
   cannon.rotation.x = Math.PI / 2;
   cannon.position.set(0, 2.32, 0.9);
   fallback.add(cannon);
@@ -212,10 +215,7 @@ export function buildRadarDish(
   const dishHolder = new THREE.Group();
   dishHolder.position.y = 3.2;
   dishHolder.rotation.x = -0.45;
-  const dish = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.3, 0.5, 0.55, 14),
-    materials.steelTrim,
-  );
+  const dish = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 0.5, 0.55, 14), materials.steelTrim);
   dish.rotation.x = Math.PI / 2;
   dishHolder.add(dish);
 

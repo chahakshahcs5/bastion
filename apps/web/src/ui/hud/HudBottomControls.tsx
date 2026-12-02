@@ -155,7 +155,9 @@ export function HudBottomControls({
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`font-mono text-[9px] w-5 ${isLowHp ? 'text-red-400 font-bold' : 'text-emerald-400'}`}>
+              <span
+                className={`font-mono text-[9px] w-5 ${isLowHp ? 'text-red-400 font-bold' : 'text-emerald-400'}`}
+              >
                 HP
               </span>
               <div className="flex-1 h-2 bg-zinc-800">
@@ -164,7 +166,9 @@ export function HudBottomControls({
                   style={{ width: `${hpPct}%` }}
                 />
               </div>
-              <span className={`font-mono text-[9px] font-bold w-6 text-right ${isLowHp ? 'text-red-400' : 'text-zinc-100'}`}>
+              <span
+                className={`font-mono text-[9px] font-bold w-6 text-right ${isLowHp ? 'text-red-400' : 'text-zinc-100'}`}
+              >
                 {hud.health}
               </span>
             </div>
@@ -205,7 +209,8 @@ export function HudBottomControls({
             disabled={!hud.altFire || !hud.altFire.label}
             className={`px-1.5 py-1 border text-center cursor-pointer truncate ${
               hud.altFire && hud.altFire.label
-                ? hud.altFire.akimboActive || (hud.altFire.modeLabel === 'READY' && hud.altFire.grenadeCooldownSec <= 0)
+                ? hud.altFire.akimboActive ||
+                  (hud.altFire.modeLabel === 'READY' && hud.altFire.grenadeCooldownSec <= 0)
                   ? 'bg-amber-500 text-zinc-950 border-amber-300 font-bold'
                   : 'bg-zinc-950/92 hover:bg-zinc-800 border-amber-500/60 text-amber-300'
                 : 'bg-zinc-950/65 border-zinc-800 text-zinc-600 cursor-default'
@@ -226,7 +231,12 @@ export function HudBottomControls({
                   : 'bg-zinc-950/75 border-zinc-800 text-zinc-500'
             }`}
           >
-            [,] {hud.aWall?.active ? `A-WALL ${hud.aWall.hpPct}%` : (hud.aWall?.cooldownSec ?? 0) > 0 ? `WALL ${hud.aWall?.cooldownSec}s` : 'A-WALL'}
+            [,]{' '}
+            {hud.aWall?.active
+              ? `A-WALL ${hud.aWall.hpPct}%`
+              : (hud.aWall?.cooldownSec ?? 0) > 0
+                ? `WALL ${hud.aWall?.cooldownSec}s`
+                : 'A-WALL'}
           </button>
           <button
             type="button"
@@ -275,7 +285,8 @@ export function HudBottomControls({
                     : 'bg-zinc-950/75 border-zinc-800 text-zinc-500'
               }`}
             >
-              [Y] DRONE{!hud.fpvDrone.ready && !hud.fpvDrone.active ? ` ${hud.fpvDrone.cooldownSec}s` : ''}
+              [Y] DRONE
+              {!hud.fpvDrone.ready && !hud.fpvDrone.active ? ` ${hud.fpvDrone.cooldownSec}s` : ''}
             </button>
           )}
           <button
@@ -304,7 +315,10 @@ export function HudBottomControls({
             }`}
           >
             <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-              <span className="flex items-center gap-1 font-bold" style={{ color: hud.ability.accentHex }}>
+              <span
+                className="flex items-center gap-1 font-bold"
+                style={{ color: hud.ability.accentHex }}
+              >
                 <Zap className="w-3 h-3 shrink-0" />
                 {hud.ability.name}
               </span>
@@ -314,7 +328,7 @@ export function HudBottomControls({
                   : hud.ability.ready
                     ? hud.gamepadConnected
                       ? '[LB+RB] READY'
-                      : '[X] READY'
+                      : '[V] READY'
                     : `${hud.ability.charge}%`}
               </span>
             </div>
@@ -349,7 +363,10 @@ export function HudBottomControls({
           <div className="space-y-0.5">
             <div className="flex items-center justify-between font-mono text-[11px]">
               <span className="text-sky-400">ARMOR</span>
-              <div className="flex items-center gap-1.5 pointer-events-auto" data-ui-interactive="true">
+              <div
+                className="flex items-center gap-1.5 pointer-events-auto"
+                data-ui-interactive="true"
+              >
                 <button
                   type="button"
                   onClick={onTriggerArmorPlate}
@@ -375,7 +392,10 @@ export function HudBottomControls({
               </div>
             </div>
             <div className="w-full h-1.5 bg-zinc-800">
-              <div className="h-full bg-sky-400 transition-all duration-75" style={{ width: `${armorPct}%` }} />
+              <div
+                className="h-full bg-sky-400 transition-all duration-75"
+                style={{ width: `${armorPct}%` }}
+              />
             </div>
           </div>
 
@@ -492,7 +512,10 @@ export function HudBottomControls({
         </div>
 
         {hud.modeId !== 'gun_game' && (
-          <div className="flex items-center gap-1 font-mono text-[10px] pointer-events-auto" data-ui-interactive="true">
+          <div
+            className="flex items-center gap-1 font-mono text-[10px] pointer-events-auto"
+            data-ui-interactive="true"
+          >
             {hud.loadoutNames.map((name, idx) => (
               <button
                 key={idx}

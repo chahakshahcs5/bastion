@@ -180,7 +180,10 @@ export class RenderEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
 
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(Math.max(128, Math.floor(width / 4)), Math.max(96, Math.floor(height / 4))),
+        new THREE.Vector2(
+          Math.max(128, Math.floor(width / 4)),
+          Math.max(96, Math.floor(height / 4)),
+        ),
         0.34,
         0.32,
         1.08,
@@ -294,9 +297,15 @@ export class RenderEngine {
   public applyDayNightModulation(darkness: number, sunElevationRad: number): void {
     const d = Math.max(0, Math.min(1, darkness));
     this.skyUniforms.uDarkness.value = d;
-    this.skyUniforms.uZenithColor.value.copy(this.baseZenithColor).lerp(this.nightZenithColor, d * 0.82);
-    this.skyUniforms.uMidSkyColor.value.copy(this.baseMidSkyColor).lerp(this.nightMidSkyColor, d * 0.8);
-    this.skyUniforms.uHorizonColor.value.copy(this.baseHorizonColor).lerp(this.nightHorizonColor, d * 0.78);
+    this.skyUniforms.uZenithColor.value
+      .copy(this.baseZenithColor)
+      .lerp(this.nightZenithColor, d * 0.82);
+    this.skyUniforms.uMidSkyColor.value
+      .copy(this.baseMidSkyColor)
+      .lerp(this.nightMidSkyColor, d * 0.8);
+    this.skyUniforms.uHorizonColor.value
+      .copy(this.baseHorizonColor)
+      .lerp(this.nightHorizonColor, d * 0.78);
 
     const elev = Math.max(0.08, Math.sin(Math.max(-0.2, sunElevationRad)) * 0.85 + 0.35);
     this.skyUniforms.uSunDir.value.set(0.58, elev, -0.42).normalize();
@@ -422,7 +431,15 @@ export class RenderEngine {
     this.scene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const m = obj as THREE.Mesh;
-        m.geometry?.dispose();
+        if (m.geometry && !m.userData?.sharedAssetGeo) {
+          m.geometry.dispose();
+        }
+        if (m.userData?.ownedAssetMat) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of mats) {
+            mat?.dispose();
+          }
+        }
       }
     });
     this.skyMesh.geometry.dispose();

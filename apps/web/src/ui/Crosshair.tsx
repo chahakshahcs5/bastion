@@ -15,11 +15,7 @@ export function Crosshair({
 }: CrosshairProps) {
   const gap = Math.max(4, Math.min(34, spreadPx));
   const hitColor =
-    hitMarkerType === 'kill'
-      ? '#ef4444'
-      : hitMarkerType === 'head'
-        ? '#f59e0b'
-        : '#f4f1ea';
+    hitMarkerType === 'kill' ? '#ef4444' : hitMarkerType === 'head' ? '#f59e0b' : '#f4f1ea';
 
   return (
     <div
@@ -76,7 +72,11 @@ export function Crosshair({
             className="absolute -left-[18px] -top-[18px]"
             style={{ opacity: hitMarkerAlpha }}
           >
-            <g stroke={hitColor} strokeWidth={hitMarkerType === 'kill' ? 2.6 : 2} strokeLinecap="square">
+            <g
+              stroke={hitColor}
+              strokeWidth={hitMarkerType === 'kill' ? 2.6 : 2}
+              strokeLinecap="square"
+            >
               <line x1="7" y1="7" x2="13" y2="13" />
               <line x1="29" y1="7" x2="23" y2="13" />
               <line x1="7" y1="29" x2="13" y2="23" />

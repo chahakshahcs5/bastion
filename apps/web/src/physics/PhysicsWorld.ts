@@ -151,35 +151,63 @@ export class PhysicsWorld {
       let vertices: Float32Array;
       if (axis === 'z') {
         vertices = new Float32Array([
-          minX, yStart - 0.25, minZ,
-          maxX, yStart - 0.25, minZ,
-          maxX, yStart - 0.25, maxZ,
-          minX, yStart - 0.25, maxZ,
-          minX, yA, minZ,
-          maxX, yA, minZ,
-          maxX, yB, maxZ,
-          minX, yB, maxZ,
+          minX,
+          yStart - 0.25,
+          minZ,
+          maxX,
+          yStart - 0.25,
+          minZ,
+          maxX,
+          yStart - 0.25,
+          maxZ,
+          minX,
+          yStart - 0.25,
+          maxZ,
+          minX,
+          yA,
+          minZ,
+          maxX,
+          yA,
+          minZ,
+          maxX,
+          yB,
+          maxZ,
+          minX,
+          yB,
+          maxZ,
         ]);
       } else {
         vertices = new Float32Array([
-          minX, yStart - 0.25, minZ,
-          maxX, yStart - 0.25, minZ,
-          maxX, yStart - 0.25, maxZ,
-          minX, yStart - 0.25, maxZ,
-          minX, yA, minZ,
-          maxX, yB, minZ,
-          maxX, yB, maxZ,
-          minX, yA, maxZ,
+          minX,
+          yStart - 0.25,
+          minZ,
+          maxX,
+          yStart - 0.25,
+          minZ,
+          maxX,
+          yStart - 0.25,
+          maxZ,
+          minX,
+          yStart - 0.25,
+          maxZ,
+          minX,
+          yA,
+          minZ,
+          maxX,
+          yB,
+          minZ,
+          maxX,
+          yB,
+          maxZ,
+          minX,
+          yA,
+          maxZ,
         ]);
       }
 
       const indices = new Uint32Array([
-        4, 7, 6, 4, 6, 5,
-        0, 1, 2, 0, 2, 3,
-        0, 4, 5, 0, 5, 1,
-        1, 5, 6, 1, 6, 2,
-        2, 6, 7, 2, 7, 3,
-        3, 7, 4, 3, 4, 0,
+        4, 7, 6, 4, 6, 5, 0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3,
+        7, 4, 3, 4, 0,
       ]);
 
       const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -311,8 +339,7 @@ export class PhysicsWorld {
       this.playerBody.setNextKinematicTranslation(finalCenter);
       this.world.propagateModifiedBodyPositionsToColliders();
 
-      const hitCeiling =
-        resolved.hitCeiling || (ascending && corrected.y < desiredDelta.y * 0.35);
+      const hitCeiling = resolved.hitCeiling || (ascending && corrected.y < desiredDelta.y * 0.35);
       const grounded =
         !ascending && (rapierGrounded || resolved.grounded || resolved.position.y <= 0.004);
       return { position: resolved.position, grounded, hitCeiling };
@@ -457,9 +484,7 @@ export class PhysicsWorld {
       if (hit && hit.timeOfImpact < bestDist) {
         const dist = hit.timeOfImpact;
         const box = this.boxByColliderHandle.get(hit.collider.handle);
-        const thickness = box
-          ? Math.min(box.halfExtents.x, box.halfExtents.z) * 2
-          : undefined;
+        const thickness = box ? Math.min(box.halfExtents.x, box.halfExtents.z) * 2 : undefined;
         bestDist = dist;
         bestHit = {
           distance: dist,

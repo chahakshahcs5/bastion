@@ -1,4 +1,9 @@
 import {
+  CAMO_OPTIONS,
+  MAG_ATTACHMENTS,
+  MUZZLE_ATTACHMENTS,
+  OPTIC_ATTACHMENTS,
+  RAIL_ATTACHMENTS,
   getGadgetById,
   getWeaponCustomization,
   makeAttachmentKey,
@@ -12,10 +17,15 @@ import { getPlayerModelById } from '../data/PlayerModels';
 import { getThrowableById } from '../data/ThrowablesCatalog';
 import { getWeaponById } from '../data/WeaponsCatalog';
 import type {
+  CamoId,
   GadgetType,
   LoadoutPreset,
+  MagAttachmentId,
+  MuzzleAttachmentId,
+  OpticAttachmentId,
   PerkId,
   PlayerProgression,
+  RailAttachmentId,
   ThrowableType,
   WeaponCategory,
   WeaponCustomization,
@@ -110,20 +120,64 @@ export function loadProgression(): PlayerProgression {
   }
 }
 
+const VALID_OPTICS = new Set<string>(OPTIC_ATTACHMENTS.map((o) => o.id));
+const VALID_MUZZLES = new Set<string>(MUZZLE_ATTACHMENTS.map((m) => m.id));
+const VALID_MAGS = new Set<string>(MAG_ATTACHMENTS.map((m) => m.id));
+const VALID_RAILS = new Set<string>(RAIL_ATTACHMENTS.map((r) => r.id));
+const VALID_CAMOS = new Set<string>(CAMO_OPTIONS.map((c) => c.id));
+
+const VALID_THROWABLES: readonly ThrowableType[] = [
+  'frag',
+  'flash',
+  'smoke',
+  'thermite',
+  'cryo',
+  'cluster',
+  'emp',
+  'sensor',
+];
+
+function sanitizeCount(val: unknown, fallback: number, min = 0, max = 99): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(val)));
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
 export function sanitizeProgression(parsed: Partial<PlayerProgression>): PlayerProgression {
   const def = createDefaultProgression();
+  const safeObj = isPlainRecord(parsed) ? (parsed as Partial<PlayerProgression>) : {};
   const unlockedWeapons =
-    Array.isArray(parsed.unlockedWeapons) && parsed.unlockedWeapons.length > 0
-      ? Array.from(new Set([...def.unlockedWeapons, ...parsed.unlockedWeapons]))
+    Array.isArray(safeObj.unlockedWeapons) && safeObj.unlockedWeapons.length > 0
+      ? Array.from(
+          new Set([
+            ...def.unlockedWeapons,
+            ...safeObj.unlockedWeapons.filter(
+              (w): w is string => typeof w === 'string' && w.length > 0,
+            ),
+          ]),
+        )
       : def.unlockedWeapons;
   const loadout: [string, string, string] =
-    Array.isArray(parsed.loadout) && parsed.loadout.length === 3
-      ? [parsed.loadout[0], parsed.loadout[1], parsed.loadout[2]]
+    Array.isArray(safeObj.loadout) && safeObj.loadout.length === 3
+      ? [
+          typeof safeObj.loadout[0] === 'string' && safeObj.loadout[0]
+            ? safeObj.loadout[0]
+            : def.loadout[0],
+          typeof safeObj.loadout[1] === 'string' && safeObj.loadout[1]
+            ? safeObj.loadout[1]
+            : def.loadout[1],
+          typeof safeObj.loadout[2] === 'string' && safeObj.loadout[2]
+            ? safeObj.loadout[2]
+            : def.loadout[2],
+        ]
       : def.loadout;
   const defaultPresets = createDefaultLoadoutPresets(loadout);
   const loadoutPresets: LoadoutPreset[] =
-    Array.isArray(parsed.loadoutPresets) && parsed.loadoutPresets.length === 4
-      ? parsed.loadoutPresets.map((p, idx) => ({
+    Array.isArray(safeObj.loadoutPresets) && safeObj.loadoutPresets.length === 4
+      ? safeObj.loadoutPresets.map((p, idx) => ({
           id: typeof p?.id === 'string' ? p.id : `preset_${idx}`,
           name:
             typeof p?.name === 'string' && p.name.trim().length > 0
@@ -131,135 +185,155 @@ export function sanitizeProgression(parsed: Partial<PlayerProgression>): PlayerP
               : defaultPresets[idx].name,
           loadout:
             Array.isArray(p?.loadout) && p.loadout.length === 3
-              ? [p.loadout[0], p.loadout[1], p.loadout[2]]
+              ? [
+                  typeof p.loadout[0] === 'string' && p.loadout[0]
+                    ? p.loadout[0]
+                    : defaultPresets[idx].loadout[0],
+                  typeof p.loadout[1] === 'string' && p.loadout[1]
+                    ? p.loadout[1]
+                    : defaultPresets[idx].loadout[1],
+                  typeof p.loadout[2] === 'string' && p.loadout[2]
+                    ? p.loadout[2]
+                    : defaultPresets[idx].loadout[2],
+                ]
               : defaultPresets[idx].loadout,
           perks: sanitizePerks(p?.perks),
         }))
       : defaultPresets;
   const activePresetIndex =
-    typeof parsed.activePresetIndex === 'number' &&
-    parsed.activePresetIndex >= 0 &&
-    parsed.activePresetIndex < 4
-      ? Math.floor(parsed.activePresetIndex)
+    typeof safeObj.activePresetIndex === 'number' &&
+    Number.isFinite(safeObj.activePresetIndex) &&
+    safeObj.activePresetIndex >= 0 &&
+    safeObj.activePresetIndex < 4
+      ? Math.floor(safeObj.activePresetIndex)
       : 0;
-  const equippedPerks =
-    Array.isArray(parsed.equippedPerks)
-      ? sanitizePerks(parsed.equippedPerks)
-      : loadoutPresets[activePresetIndex].perks;
+  const equippedPerks = Array.isArray(safeObj.equippedPerks)
+    ? sanitizePerks(safeObj.equippedPerks)
+    : loadoutPresets[activePresetIndex].perks;
 
   const levelStars: Record<number, number> = {};
-  if (parsed.levelStars && typeof parsed.levelStars === 'object') {
-    for (const [k, v] of Object.entries(parsed.levelStars)) {
+  if (isPlainRecord(safeObj.levelStars)) {
+    for (const [k, v] of Object.entries(safeObj.levelStars)) {
       const lv = Math.floor(Number(k));
       const stars = Math.floor(Number(v));
-      if (lv >= 1 && lv <= 10 && stars >= 1 && stars <= 3) {
+      if (
+        Number.isFinite(lv) &&
+        Number.isFinite(stars) &&
+        lv >= 1 &&
+        lv <= 10 &&
+        stars >= 1 &&
+        stars <= 3
+      ) {
         levelStars[lv] = stars;
       }
     }
   }
 
+  const weaponConfigs: Record<string, WeaponCustomization> = {};
+  if (isPlainRecord(safeObj.weaponConfigs)) {
+    for (const [wId, rawCfg] of Object.entries(safeObj.weaponConfigs)) {
+      if (!wId || !isPlainRecord(rawCfg)) continue;
+      weaponConfigs[wId] = {
+        optic: (typeof rawCfg.optic === 'string' && VALID_OPTICS.has(rawCfg.optic)
+          ? rawCfg.optic
+          : 'default') as OpticAttachmentId,
+        muzzle: (typeof rawCfg.muzzle === 'string' && VALID_MUZZLES.has(rawCfg.muzzle)
+          ? rawCfg.muzzle
+          : 'default') as MuzzleAttachmentId,
+        mag: (typeof rawCfg.mag === 'string' && VALID_MAGS.has(rawCfg.mag)
+          ? rawCfg.mag
+          : 'default') as MagAttachmentId,
+        rail: (typeof rawCfg.rail === 'string' && VALID_RAILS.has(rawCfg.rail)
+          ? rawCfg.rail
+          : 'default') as RailAttachmentId,
+        camo: (typeof rawCfg.camo === 'string' && VALID_CAMOS.has(rawCfg.camo)
+          ? rawCfg.camo
+          : 'default') as CamoId,
+      };
+    }
+  }
+
+  const weaponKills: Record<string, number> = {};
+  if (isPlainRecord(safeObj.weaponKills)) {
+    for (const [wId, rawKills] of Object.entries(safeObj.weaponKills)) {
+      if (!wId || typeof rawKills !== 'number' || !Number.isFinite(rawKills) || rawKills < 0) {
+        continue;
+      }
+      weaponKills[wId] = Math.floor(rawKills);
+    }
+  }
+
+  const safeThrowables: Record<string, unknown> = isPlainRecord(safeObj.throwables)
+    ? safeObj.throwables
+    : {};
+  const safeGadgets: Record<string, unknown> = isPlainRecord(safeObj.gadgets)
+    ? safeObj.gadgets
+    : {};
+
   return {
     credits:
-      typeof parsed.credits === 'number' && Number.isFinite(parsed.credits)
-        ? Math.max(0, Math.floor(parsed.credits))
+      typeof safeObj.credits === 'number' && Number.isFinite(safeObj.credits)
+        ? Math.max(0, Math.floor(safeObj.credits))
         : def.credits,
     unlockedWeapons,
     unlockedOperators:
-      Array.isArray(parsed.unlockedOperators) && parsed.unlockedOperators.length > 0
-        ? Array.from(new Set(['vanguard', ...parsed.unlockedOperators]))
+      Array.isArray(safeObj.unlockedOperators) && safeObj.unlockedOperators.length > 0
+        ? Array.from(
+            new Set([
+              'vanguard',
+              ...safeObj.unlockedOperators.filter(
+                (op): op is string => typeof op === 'string' && op.length > 0,
+              ),
+            ]),
+          )
         : def.unlockedOperators,
     equippedOperatorId:
-      typeof parsed.equippedOperatorId === 'string'
-        ? parsed.equippedOperatorId
+      typeof safeObj.equippedOperatorId === 'string' && safeObj.equippedOperatorId.length > 0
+        ? safeObj.equippedOperatorId
         : def.equippedOperatorId,
     loadout,
     loadoutPresets,
     activePresetIndex,
     equippedPerks,
     levelStars,
-    bootCampCompleted: Boolean(parsed.bootCampCompleted),
+    bootCampCompleted: Boolean(safeObj.bootCampCompleted),
     throwables: {
-      frag:
-        typeof parsed.throwables?.frag === 'number'
-          ? parsed.throwables.frag
-          : def.throwables.frag,
-      flash:
-        typeof parsed.throwables?.flash === 'number'
-          ? parsed.throwables.flash
-          : def.throwables.flash,
-      smoke:
-        typeof parsed.throwables?.smoke === 'number'
-          ? parsed.throwables.smoke
-          : def.throwables.smoke,
-      thermite:
-        typeof parsed.throwables?.thermite === 'number'
-          ? parsed.throwables.thermite
-          : def.throwables.thermite,
-      cryo:
-        typeof parsed.throwables?.cryo === 'number'
-          ? parsed.throwables.cryo
-          : def.throwables.cryo,
-      cluster:
-        typeof parsed.throwables?.cluster === 'number'
-          ? parsed.throwables.cluster
-          : def.throwables.cluster,
-      emp:
-        typeof parsed.throwables?.emp === 'number'
-          ? parsed.throwables.emp
-          : def.throwables.emp,
-      sensor:
-        typeof parsed.throwables?.sensor === 'number'
-          ? parsed.throwables.sensor
-          : def.throwables.sensor,
+      frag: sanitizeCount(safeThrowables.frag, def.throwables.frag, 0, 20),
+      flash: sanitizeCount(safeThrowables.flash, def.throwables.flash, 0, 20),
+      smoke: sanitizeCount(safeThrowables.smoke, def.throwables.smoke, 0, 20),
+      thermite: sanitizeCount(safeThrowables.thermite, def.throwables.thermite, 0, 20),
+      cryo: sanitizeCount(safeThrowables.cryo, def.throwables.cryo, 0, 20),
+      cluster: sanitizeCount(safeThrowables.cluster, def.throwables.cluster, 0, 20),
+      emp: sanitizeCount(safeThrowables.emp, def.throwables.emp, 0, 20),
+      sensor: sanitizeCount(safeThrowables.sensor, def.throwables.sensor, 0, 20),
     },
-    activeThrowable: parsed.activeThrowable ?? def.activeThrowable,
+    activeThrowable: VALID_THROWABLES.includes(safeObj.activeThrowable as ThrowableType)
+      ? (safeObj.activeThrowable as ThrowableType)
+      : def.activeThrowable,
     gadgets: {
-      turret:
-        typeof parsed.gadgets?.turret === 'number'
-          ? parsed.gadgets.turret
-          : def.gadgets.turret,
-      uav:
-        typeof parsed.gadgets?.uav === 'number' ? parsed.gadgets.uav : def.gadgets.uav,
-      claymore:
-        typeof parsed.gadgets?.claymore === 'number'
-          ? parsed.gadgets.claymore
-          : def.gadgets.claymore,
-      orbital:
-        typeof parsed.gadgets?.orbital === 'number'
-          ? parsed.gadgets.orbital
-          : def.gadgets.orbital,
+      turret: sanitizeCount(safeGadgets.turret, def.gadgets.turret, 0, 20),
+      uav: sanitizeCount(safeGadgets.uav, def.gadgets.uav, 0, 20),
+      claymore: sanitizeCount(safeGadgets.claymore, def.gadgets.claymore, 0, 20),
+      orbital: sanitizeCount(safeGadgets.orbital, def.gadgets.orbital, 0, 20),
     },
-    armorPlates:
-      typeof parsed.armorPlates === 'number' && Number.isFinite(parsed.armorPlates)
-        ? Math.max(0, Math.min(MAX_ARMOR_PLATES, Math.floor(parsed.armorPlates)))
-        : def.armorPlates,
-    selfReviveKits:
-      typeof parsed.selfReviveKits === 'number' && Number.isFinite(parsed.selfReviveKits)
-        ? Math.max(0, Math.min(MAX_SELF_REVIVE_KITS, Math.floor(parsed.selfReviveKits)))
-        : def.selfReviveKits,
-    unlockedAttachments: Array.isArray(parsed.unlockedAttachments)
-      ? parsed.unlockedAttachments.filter((s): s is string => typeof s === 'string')
+    armorPlates: sanitizeCount(safeObj.armorPlates, def.armorPlates, 0, MAX_ARMOR_PLATES),
+    selfReviveKits: sanitizeCount(
+      safeObj.selfReviveKits,
+      def.selfReviveKits,
+      0,
+      MAX_SELF_REVIVE_KITS,
+    ),
+    unlockedAttachments: Array.isArray(safeObj.unlockedAttachments)
+      ? safeObj.unlockedAttachments.filter((s): s is string => typeof s === 'string')
       : [],
-    weaponConfigs:
-      parsed.weaponConfigs && typeof parsed.weaponConfigs === 'object'
-        ? (parsed.weaponConfigs as Record<string, WeaponCustomization>)
-        : {},
-    weaponKills:
-      parsed.weaponKills && typeof parsed.weaponKills === 'object'
-        ? (parsed.weaponKills as Record<string, number>)
-        : {},
+    weaponConfigs,
+    weaponKills,
     upgrades: {
-      extendedMags: Boolean(parsed.upgrades?.extendedMags),
-      sleightOfHand: Boolean(parsed.upgrades?.sleightOfHand),
+      extendedMags: Boolean(safeObj.upgrades?.extendedMags),
+      sleightOfHand: Boolean(safeObj.upgrades?.sleightOfHand),
     },
-    highestLevel:
-      typeof parsed.highestLevel === 'number'
-        ? Math.max(1, Math.min(10, Math.floor(parsed.highestLevel)))
-        : 1,
-    bestScore:
-      typeof parsed.bestScore === 'number'
-        ? Math.max(0, Math.floor(parsed.bestScore))
-        : 0,
+    highestLevel: sanitizeCount(safeObj.highestLevel, 1, 1, 10),
+    bestScore: sanitizeCount(safeObj.bestScore, 0, 0, 2_000_000_000),
   };
 }
 
@@ -301,7 +375,9 @@ export function equipWeaponToSlot(
   const loadout: [string, string, string] = [...prog.loadout] as [string, string, string];
   loadout[slotIndex] = weaponId;
   const presets = prog.loadoutPresets.map((preset, idx) =>
-    idx === prog.activePresetIndex ? { ...preset, loadout: [...loadout] as [string, string, string] } : preset,
+    idx === prog.activePresetIndex
+      ? { ...preset, loadout: [...loadout] as [string, string, string] }
+      : preset,
   );
   return { ok: true, next: { ...prog, loadout, loadoutPresets: presets } };
 }
@@ -462,10 +538,7 @@ export function buyOrEquipAttachment(
     };
   }
 
-  const alreadyOwned =
-    itemId === 'default' ||
-    price <= 0 ||
-    prog.unlockedAttachments.includes(key);
+  const alreadyOwned = itemId === 'default' || price <= 0 || prog.unlockedAttachments.includes(key);
 
   if (alreadyOwned) {
     const nextCfg: WeaponCustomization = {
@@ -508,10 +581,7 @@ export function buyOrEquipAttachment(
   };
 }
 
-export function recordWeaponKill(
-  prog: PlayerProgression,
-  weaponId: string,
-): PlayerProgression {
+export function recordWeaponKill(prog: PlayerProgression, weaponId: string): PlayerProgression {
   return {
     ...prog,
     weaponKills: {
@@ -574,12 +644,18 @@ export function buyUpgrade(
   };
 }
 
-export function buyArmorPlate(
-  prog: PlayerProgression,
-): { ok: boolean; next: PlayerProgression; message: string } {
+export function buyArmorPlate(prog: PlayerProgression): {
+  ok: boolean;
+  next: PlayerProgression;
+  message: string;
+} {
   const cur = prog.armorPlates ?? 0;
   if (cur >= MAX_ARMOR_PLATES) {
-    return { ok: false, next: prog, message: `Armor Plates full (${MAX_ARMOR_PLATES}/${MAX_ARMOR_PLATES})` };
+    return {
+      ok: false,
+      next: prog,
+      message: `Armor Plates full (${MAX_ARMOR_PLATES}/${MAX_ARMOR_PLATES})`,
+    };
   }
   if (prog.credits < UPGRADE_PRICES.armorPlate) {
     return { ok: false, next: prog, message: 'Insufficient credits' };
@@ -595,12 +671,18 @@ export function buyArmorPlate(
   };
 }
 
-export function buySelfReviveKit(
-  prog: PlayerProgression,
-): { ok: boolean; next: PlayerProgression; message: string } {
+export function buySelfReviveKit(prog: PlayerProgression): {
+  ok: boolean;
+  next: PlayerProgression;
+  message: string;
+} {
   const cur = prog.selfReviveKits ?? 0;
   if (cur >= MAX_SELF_REVIVE_KITS) {
-    return { ok: false, next: prog, message: `Self-Revive Kits full (${MAX_SELF_REVIVE_KITS}/${MAX_SELF_REVIVE_KITS})` };
+    return {
+      ok: false,
+      next: prog,
+      message: `Self-Revive Kits full (${MAX_SELF_REVIVE_KITS}/${MAX_SELF_REVIVE_KITS})`,
+    };
   }
   if (prog.credits < UPGRADE_PRICES.selfReviveKit) {
     return { ok: false, next: prog, message: 'Insufficient credits' };

@@ -52,9 +52,7 @@ describe('PostgreSQL + Drizzle ORM integration', { skip: !SHOULD_RUN_PG }, () =>
         new DrizzleSessionRepository(conn.db),
       );
       const syncService = new SyncService(new DrizzleSaveRepository(conn.db));
-      const leaderboardService = new LeaderboardService(
-        new DrizzleLeaderboardRepository(conn.db),
-      );
+      const leaderboardService = new LeaderboardService(new DrizzleLeaderboardRepository(conn.db));
 
       const reg = await authService.register(callsign, 'pgpass123');
       assert.equal(reg.ok, true);

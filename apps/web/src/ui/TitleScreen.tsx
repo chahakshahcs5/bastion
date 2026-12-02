@@ -192,7 +192,11 @@ export function TitleScreen({
                 : 'bg-zinc-950/90 hover:bg-zinc-800 border-zinc-700/80 text-zinc-200'
             }`}
           >
-            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {isFullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" />
+            )}
             <span className="hidden sm:inline">{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
           </button>
           <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-zinc-950/90 border border-zinc-700/80 text-zinc-200">
@@ -314,7 +318,8 @@ export function TitleScreen({
             <div className="px-3 py-2 bg-sky-950/90 border border-sky-400/70 flex items-center justify-between gap-2 font-mono text-[11px]">
               <div className="truncate text-sky-200">
                 LOBBY <span className="text-amber-300 font-bold">{mpLobbyRoom.code}</span> ·{' '}
-                {mpLobbyRoom.mode.toUpperCase()} · {mpLobbyRoom.players.length}/{MAX_PLAYERS_PER_ROOM}
+                {mpLobbyRoom.mode.toUpperCase()} · {mpLobbyRoom.players.length}/
+                {MAX_PLAYERS_PER_ROOM}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -430,7 +435,7 @@ export function TitleScreen({
             ? '[D-Pad/Stick] Navigate · [A] Select · [Start] Play · [LB+RB] Ultimate · [LT/RT] Aim/Fire · [R3] Zoom'
             : touchActive
               ? 'Left Thumbstick Move/Sprint · Right Drag Aim · Hold+Drag Fire · Tap Ultimate / ADS / Weapon Slots'
-              : 'WASD Move · Hold Space Jetpack · [;] Alt-Fire/Akimbo · [,] A-Wall · [.] C4 Breach · [E] Interact · [X] Ult · [B] Armory'}
+              : 'WASD Move · Hold Space Jetpack · [;] Alt-Fire/Akimbo · [,] A-Wall · [.] C4 Breach · [E] Interact · [V] Ult · [B] Armory'}
         </div>
       )}
     </div>

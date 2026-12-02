@@ -51,8 +51,7 @@ export function TouchLayoutEditorModal({
     offsetY: number;
   } | null>(null);
 
-  const selectedMeta =
-    TOUCH_CONTROL_META.find((m) => m.id === selectedId) ?? TOUCH_CONTROL_META[0];
+  const selectedMeta = TOUCH_CONTROL_META.find((m) => m.id === selectedId) ?? TOUCH_CONTROL_META[0];
   const selectedItem = draft[selectedId];
 
   const updateSelected = (patch: Partial<TouchLayoutConfig[TouchControlId]>) => {
@@ -77,10 +76,7 @@ export function TouchLayoutEditorModal({
     setActivePreset('two_thumb');
   };
 
-  const handleControlPointerDown = (
-    id: TouchControlId,
-    e: React.PointerEvent<HTMLDivElement>,
-  ) => {
+  const handleControlPointerDown = (id: TouchControlId, e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     setSelectedId(id);
     const w = Math.max(1, window.innerWidth);
@@ -96,10 +92,7 @@ export function TouchLayoutEditorModal({
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleControlPointerMove = (
-    id: TouchControlId,
-    e: React.PointerEvent<HTMLDivElement>,
-  ) => {
+  const handleControlPointerMove = (id: TouchControlId, e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
     e.stopPropagation();
@@ -123,10 +116,7 @@ export function TouchLayoutEditorModal({
     }));
   };
 
-  const handleControlPointerUp = (
-    id: TouchControlId,
-    e: React.PointerEvent<HTMLDivElement>,
-  ) => {
+  const handleControlPointerUp = (id: TouchControlId, e: React.PointerEvent<HTMLDivElement>) => {
     if (dragRef.current?.id === id && dragRef.current.pointerId === e.pointerId) {
       dragRef.current = null;
     }

@@ -14,6 +14,8 @@ import type { MultiplayerRoomManager } from '../services/multiplayerRooms.servic
 const VALID_WORLD_SET = new Set<string>(WORLD_IDS);
 const RATE_WINDOW_MS = 2_000;
 const RATE_MAX_MESSAGES = 180;
+const CONTROL_RATE_WINDOW_MS = 5_000;
+const CONTROL_RATE_MAX_OPS = 15;
 
 export interface MultiplayerGateway {
   wss: WebSocketServer;
@@ -34,6 +36,9 @@ export function attachMultiplayerGateway(
     server: httpServer,
     path: '/ws',
     maxPayload: WS_MAX_PAYLOAD_BYTES,
+  });
+  wss.on('error', (err) => {
+    console.error('WebSocket server error:', err);
   });
   const clientSockets = new Map<string, WebSocket>();
   const aliveFlags = new WeakMap<WebSocket, boolean>();
@@ -106,6 +111,48 @@ export function attachMultiplayerGateway(
 
     let rateWindowStart = Date.now();
     let rateMsgCount = 0;
+    let controlWindowStart = Date.now();
+    let controlOpCount = 0;
+    let socketClosed = false;
+
+    const cleanupConnection = (): void => {
+      if (socketClosed) return;
+      socketClosed = true;
+      if (clientSockets.get(activePlayerId) === ws) {
+        clientSockets.delete(activePlayerId);
+      }
+
+      const code = roomManager.getPlayerRoomCode(activePlayerId);
+      const room = code ? roomManager.getRoom(code) : null;
+      if (room && room.started) {
+        const savedId = activePlayerId;
+        const savedToken = activeToken;
+        const timer = setTimeout(() => {
+          pendingDisconnects.delete(savedToken);
+          const left = roomManager.leaveRoom(savedId);
+          notifyLeftRoom(left);
+          broadcastRoomsList();
+        }, WS_RECONNECT_GRACE_MS);
+        timer.unref();
+        pendingDisconnects.set(savedToken, {
+          playerId: savedId,
+          reconnectToken: savedToken,
+          timer,
+        });
+      } else {
+        const left = roomManager.leaveRoom(activePlayerId);
+        notifyLeftRoom(left);
+        broadcastRoomsList();
+      }
+    };
+
+    ws.on('error', (err) => {
+      console.warn('WebSocket client error:', err.message);
+      cleanupConnection();
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.terminate();
+      }
+    });
 
     ws.on('pong', () => {
       aliveFlags.set(ws, true);
@@ -143,6 +190,18 @@ export function attachMultiplayerGateway(
       }
       const msg = parsed.data;
 
+      if (msg.type === 'list_rooms' || msg.type === 'create_room' || msg.type === 'join_room') {
+        if (now - controlWindowStart > CONTROL_RATE_WINDOW_MS) {
+          controlWindowStart = now;
+          controlOpCount = 0;
+        }
+        controlOpCount += 1;
+        if (controlOpCount > CONTROL_RATE_MAX_OPS) {
+          sendToSocket(ws, { type: 'error', error: 'Room action rate limit exceeded.' });
+          return;
+        }
+      }
+
       if (msg.type === 'list_rooms') {
         sendToSocket(ws, { type: 'rooms_list', rooms: roomManager.listPublicRooms() });
         return;
@@ -156,17 +215,28 @@ export function attachMultiplayerGateway(
         }
         clearTimeout(pending.timer);
         pendingDisconnects.delete(msg.reconnectToken);
-        clientSockets.delete(activePlayerId);
-        activePlayerId = pending.playerId;
-        activeToken = pending.reconnectToken;
-        clientSockets.set(activePlayerId, ws);
 
-        const code = roomManager.getPlayerRoomCode(activePlayerId);
+        const code = roomManager.getPlayerRoomCode(pending.playerId);
         const room = code ? roomManager.getRoom(code) : null;
         if (!room) {
           sendToSocket(ws, { type: 'session_expired' });
           return;
         }
+
+        // Clean up any temporary room the newly opened socket joined before resuming
+        const tempLeft = roomManager.leaveRoom(activePlayerId);
+        if (tempLeft) {
+          notifyLeftRoom(tempLeft);
+          broadcastRoomsList();
+        }
+        if (clientSockets.get(activePlayerId) === ws) {
+          clientSockets.delete(activePlayerId);
+        }
+
+        activePlayerId = pending.playerId;
+        activeToken = pending.reconnectToken;
+        clientSockets.set(activePlayerId, ws);
+
         sendToSocket(ws, {
           type: 'session_resumed',
           playerId: activePlayerId,
@@ -193,6 +263,10 @@ export function attachMultiplayerGateway(
           operatorId,
           weaponId,
         );
+        if (!res.ok) {
+          sendToSocket(ws, { type: 'error', error: res.error });
+          return;
+        }
         notifyLeftRoom(res.leftPrevious);
         broadcastToRoom(res.room.code, { type: 'room_state', room: res.room });
         broadcastRoomsList();
@@ -422,34 +496,7 @@ export function attachMultiplayerGateway(
       }
     });
 
-    ws.on('close', () => {
-      if (clientSockets.get(activePlayerId) === ws) {
-        clientSockets.delete(activePlayerId);
-      }
-
-      const code = roomManager.getPlayerRoomCode(activePlayerId);
-      const room = code ? roomManager.getRoom(code) : null;
-      if (room && room.started) {
-        const savedId = activePlayerId;
-        const savedToken = activeToken;
-        const timer = setTimeout(() => {
-          pendingDisconnects.delete(savedToken);
-          const left = roomManager.leaveRoom(savedId);
-          notifyLeftRoom(left);
-          broadcastRoomsList();
-        }, WS_RECONNECT_GRACE_MS);
-        timer.unref();
-        pendingDisconnects.set(savedToken, {
-          playerId: savedId,
-          reconnectToken: savedToken,
-          timer,
-        });
-      } else {
-        const left = roomManager.leaveRoom(activePlayerId);
-        notifyLeftRoom(left);
-        broadcastRoomsList();
-      }
-    });
+    ws.on('close', cleanupConnection);
   });
 
   return {

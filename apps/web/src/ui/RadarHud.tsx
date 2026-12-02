@@ -145,8 +145,22 @@ export const RadarHud = memo(function RadarHud({
             </defs>
 
             {/* Range Rings & Crosshair */}
-            <circle cx={half} cy={half} r={half * 0.35} fill="none" stroke="#27272a" strokeWidth={1} />
-            <circle cx={half} cy={half} r={half * 0.7} fill="none" stroke="#27272a" strokeWidth={1} />
+            <circle
+              cx={half}
+              cy={half}
+              r={half * 0.35}
+              fill="none"
+              stroke="#27272a"
+              strokeWidth={1}
+            />
+            <circle
+              cx={half}
+              cy={half}
+              r={half * 0.7}
+              fill="none"
+              stroke="#27272a"
+              strokeWidth={1}
+            />
             <line x1={half} y1={4} x2={half} y2={size - 4} stroke="#27272a" strokeWidth={1} />
             <line x1={4} y1={half} x2={size - 4} y2={half} stroke="#27272a" strokeWidth={1} />
 
@@ -250,7 +264,14 @@ export const RadarHud = memo(function RadarHud({
               }
               if (b.kind === 'claymore') {
                 return (
-                  <rect key={`c_${idx}`} x={p.rx - 2.5} y={p.ry - 2.5} width={5} height={5} fill="#84cc16" />
+                  <rect
+                    key={`c_${idx}`}
+                    x={p.rx - 2.5}
+                    y={p.ry - 2.5}
+                    width={5}
+                    height={5}
+                    fill="#84cc16"
+                  />
                 );
               }
               if (b.kind === 'ally' || b.kind === 'remote_player') {
@@ -377,7 +398,10 @@ export const RadarHud = memo(function RadarHud({
               <span className="text-amber-300 font-bold">{dayCycle.timeLabel}</span>{' '}
               <span className="text-zinc-400">{dayCycle.phaseLabel}</span>
               {!compact && (
-                <span className="text-zinc-500"> · {dayCycle.lightsIntact}/{dayCycle.lightsTotal}L</span>
+                <span className="text-zinc-500">
+                  {' '}
+                  · {dayCycle.lightsIntact}/{dayCycle.lightsTotal}L
+                </span>
               )}
             </span>
           ) : (

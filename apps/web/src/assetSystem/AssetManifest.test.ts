@@ -109,7 +109,10 @@ test('every weapon, enemy, operator, pickup, throwable, and world maps to a vali
     const bulletKey = getBulletAssetKey(w.category);
     assert.ok(ASSET_MANIFEST.attachments[bulletKey], `Missing bullet GLB for ${w.category}`);
   }
-  assert.ok(weaponKeys.size >= 25, `Expected at least 25 unique weapon GLBs, got ${weaponKeys.size}`);
+  assert.ok(
+    weaponKeys.size >= 25,
+    `Expected at least 25 unique weapon GLBs, got ${weaponKeys.size}`,
+  );
 
   const enemyKeys = new Set<string>();
   for (const arch of ALL_ENEMY_ARCHETYPES) {
@@ -117,7 +120,11 @@ test('every weapon, enemy, operator, pickup, throwable, and world maps to a vali
     assert.ok(ASSET_MANIFEST.characters[key], `Missing enemy GLB for ${arch}`);
     enemyKeys.add(key);
   }
-  assert.equal(enemyKeys.size, ALL_ENEMY_ARCHETYPES.length, 'Every enemy archetype must use a distinct character breed');
+  assert.equal(
+    enemyKeys.size,
+    ALL_ENEMY_ARCHETYPES.length,
+    'Every enemy archetype must use a distinct character breed',
+  );
 
   const operatorKeys = new Set<string>();
   for (const op of PLAYER_MODELS) {
@@ -125,7 +132,11 @@ test('every weapon, enemy, operator, pickup, throwable, and world maps to a vali
     assert.ok(ASSET_MANIFEST.characters[key], `Missing operator GLB for ${op.id}`);
     operatorKeys.add(key);
   }
-  assert.equal(operatorKeys.size, PLAYER_MODELS.length, 'Every playable operator must use a distinct character breed');
+  assert.equal(
+    operatorKeys.size,
+    PLAYER_MODELS.length,
+    'Every playable operator must use a distinct character breed',
+  );
 
   const allPickups: PickupType[] = [
     'medkit',

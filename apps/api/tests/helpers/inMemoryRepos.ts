@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import type { CareerBundle, GameModeId, GlobalLeaderboardEntry, PlayerProgression } from '@bastion/shared';
+import type {
+  CareerBundle,
+  GameModeId,
+  GlobalLeaderboardEntry,
+  PlayerProgression,
+} from '@bastion/shared';
 import { SEEDED_GLOBAL_SCORES } from '../../src/db/seed.js';
 import type {
   CreateLeaderboardInput,
@@ -130,9 +135,7 @@ export class InMemoryLeaderboardRepository implements LeaderboardRepository {
   }
 
   public async listTop(limit: number, modeFilter?: GameModeId): Promise<GlobalLeaderboardEntry[]> {
-    const filtered = modeFilter
-      ? this.rows.filter((r) => r.modeId === modeFilter)
-      : [...this.rows];
+    const filtered = modeFilter ? this.rows.filter((r) => r.modeId === modeFilter) : [...this.rows];
 
     filtered.sort((a, b) => b.score - a.score || b.timestamp - a.timestamp);
     return filtered.slice(0, limit).map((r) => ({ ...r }));

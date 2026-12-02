@@ -14,14 +14,15 @@ pnpm db:seed
 pnpm dev
 ```
 
-*(Alternatively, set `DATABASE_URL` in `.env` to a managed cloud PostgreSQL URL such as Aiven and skip `docker-compose.dev.yml`.)*
+_(Alternatively, set `DATABASE_URL` in `.env` to a managed cloud PostgreSQL URL such as Aiven and skip `docker-compose.dev.yml`.)_
 
 ### 2. Full Production Container Stack
 
 `docker-compose.yml` runs three services with healthchecks:
+
 1. `postgres` (`postgres:17-alpine`) with persistent `bastion_pgdata` volume.
-2. `api` (built from `apps/api/Dockerfile`) running on port `3001`, waiting for `postgres` healthcheck, auto-running Drizzle migrations & seeding.
-3. `web` (built from `apps/web/Dockerfile` with Nginx) serving the SPA on `WEB_PORT` (default `8080`) and reverse-proxying `/api/` and `/ws` to `http://api:3001`.
+2. `api` (built from `apps/api/Dockerfile`) running on port `3001` (bound to `127.0.0.1`), waiting for `postgres` healthcheck, auto-running Drizzle migrations (`AUTO_SEED` configurable, defaults to `false` in production compose).
+3. `web` (built from `apps/web/Dockerfile` with non-root `nginx` on internal port `8080`) serving the SPA on `WEB_PORT` (default `8080`) and reverse-proxying `/api/` and `/ws` to `http://api:3001`.
 
 ```bash
 cp .env.example .env
@@ -46,7 +47,9 @@ If you host `apps/web` on a static host/CDN (e.g., Vercel, Netlify, Cloudflare P
 ## GitHub Actions CI/CD
 
 ### CI Workflow (`.github/workflows/ci.yml`)
+
 Triggered on pushes and PRs to `main` / `master`:
+
 - Spins up a `postgres:17-alpine` service container
 - Installs dependencies with `pnpm install --frozen-lockfile`
 - Runs `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`
@@ -54,7 +57,9 @@ Triggered on pushes and PRs to `main` / `master`:
 - Verifies multi-stage Docker builds for both `apps/api/Dockerfile` and `apps/web/Dockerfile`
 
 ### Docker Publish Workflow (`.github/workflows/docker-publish.yml`)
+
 Triggered on pushes to `main`, `v*` version tags, or manual dispatch:
+
 - Builds and pushes multi-stage images to GitHub Container Registry:
   - `ghcr.io/<owner>/bastion-api`
   - `ghcr.io/<owner>/bastion-web`

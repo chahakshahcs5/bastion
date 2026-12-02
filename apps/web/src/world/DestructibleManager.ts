@@ -169,7 +169,8 @@ export class DestructibleManager {
       const g = new THREE.Group();
       g.position.set(sp.position.x, sp.position.y, sp.position.z);
 
-      const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> = [];
+      const flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> =
+        [];
       if (sp.kind === 'crate') {
         const fallback = new THREE.Group();
         g.add(fallback);
@@ -406,11 +407,7 @@ export class DestructibleManager {
       d.life = 0;
       d.maxLife = 0.9 + Math.random() * 0.65;
       d.mesh.material =
-        kind === 'crate'
-          ? this.woodMat
-          : kind === 'concrete'
-            ? this.concreteMat
-            : this.glassMat;
+        kind === 'crate' ? this.woodMat : kind === 'concrete' ? this.concreteMat : this.glassMat;
       d.mesh.position.set(
         pos.x + (Math.random() - 0.5) * 0.8,
         pos.y + (Math.random() - 0.5) * 0.8,
@@ -418,11 +415,7 @@ export class DestructibleManager {
       );
       d.mesh.scale.setScalar(0.6 + Math.random() * 0.9);
       d.mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      d.vel.set(
-        (Math.random() - 0.5) * 9,
-        2.5 + Math.random() * 5.2,
-        (Math.random() - 0.5) * 9,
-      );
+      d.vel.set((Math.random() - 0.5) * 9, 2.5 + Math.random() * 5.2, (Math.random() - 0.5) * 9);
       d.rotVel.set(
         (Math.random() - 0.5) * 14,
         (Math.random() - 0.5) * 14,

@@ -6,14 +6,7 @@ export type GameState = 'title' | 'playing' | 'paused' | 'store' | 'career' | 'v
 export type CameraMode = 'fps' | 'tps';
 
 export type WeatherType =
-  | 'clear'
-  | 'sandstorm'
-  | 'blizzard'
-  | 'embers'
-  | 'night'
-  | 'rain'
-  | 'toxic_fog'
-  | 'eclipse';
+  'clear' | 'sandstorm' | 'blizzard' | 'embers' | 'night' | 'rain' | 'toxic_fog' | 'eclipse';
 
 export type WorldId = (typeof WORLD_IDS)[number];
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
@@ -86,14 +79,7 @@ export interface WorldThemePalette {
 }
 
 export type WorldLayoutStyle =
-  | 'courtyard'
-  | 'foundry'
-  | 'outpost'
-  | 'citadel'
-  | 'range'
-  | 'dockyard'
-  | 'ruins'
-  | 'orbital';
+  'courtyard' | 'foundry' | 'outpost' | 'citadel' | 'range' | 'dockyard' | 'ruins' | 'orbital';
 
 export interface WorldDefinition {
   id: WorldId;

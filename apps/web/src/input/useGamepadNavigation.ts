@@ -246,10 +246,13 @@ export function useGamepadNavigation(options: GamepadNavOptions): GamepadConnect
         rafId = window.requestAnimationFrame(tick);
       } else {
         // When no controller is connected (or during active gameplay), poll gently instead of burning 60Hz RAF
-        idleTimer = window.setTimeout(() => {
-          idleTimer = 0;
-          tick(performance.now());
-        }, hasPad ? 220 : 850);
+        idleTimer = window.setTimeout(
+          () => {
+            idleTimer = 0;
+            tick(performance.now());
+          },
+          hasPad ? 220 : 850,
+        );
       }
     };
 
@@ -439,8 +442,7 @@ export function useGamepadNavigation(options: GamepadNavOptions): GamepadConnect
               t.getAttribute('data-active') === 'true',
           );
           const delta = just(5) ? 1 : -1;
-          const nextIdx =
-            activeIdx === -1 ? 0 : (activeIdx + delta + tabs.length) % tabs.length;
+          const nextIdx = activeIdx === -1 ? 0 : (activeIdx + delta + tabs.length) % tabs.length;
           tabs[nextIdx].click();
           focusedRef.current = tabs[nextIdx];
           markGamepadFocus(tabs[nextIdx]);

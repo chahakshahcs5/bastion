@@ -12,7 +12,10 @@ export function createSyncController(syncService: SyncService) {
 
     putSave: async (req: Request, res: Response): Promise<void> => {
       const user = getAuthUser(res);
-      const body = (req.body ?? {}) as { progression?: unknown; career?: unknown };
+      const body = (res.locals.validatedBody ?? req.body ?? {}) as {
+        progression?: unknown;
+        career?: unknown;
+      };
       const result = await syncService.upsertPlayerSave(user.id, body.progression, body.career);
       if (!result.ok) {
         res.status(400).json({ ok: false, error: result.error });

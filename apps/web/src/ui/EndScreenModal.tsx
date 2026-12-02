@@ -65,9 +65,7 @@ export function EndScreenModal({
                     <Star
                       key={idx}
                       className={`w-4 h-4 ${
-                        idx <= stats.starsEarned
-                          ? 'text-amber-400 fill-amber-400'
-                          : 'text-zinc-700'
+                        idx <= stats.starsEarned ? 'text-amber-400 fill-amber-400' : 'text-zinc-700'
                       }`}
                     />
                   ))}
@@ -85,10 +83,14 @@ export function EndScreenModal({
             <div className="text-base lg:text-lg font-bold text-emerald-400 leading-tight">
               +${stats.creditsEarned.toLocaleString()} CR
             </div>
-            <div className="text-[11px] lg:text-xs font-bold text-sky-400">+{stats.xpEarned} XP</div>
+            <div className="text-[11px] lg:text-xs font-bold text-sky-400">
+              +{stats.xpEarned} XP
+            </div>
             {(stats.mutatorMultiplier > 1.01 || stats.prestigeBonusPct > 0) && (
               <div className="text-[9px] text-amber-300 mt-0.5">
-                {stats.mutatorMultiplier > 1.01 ? `${stats.mutatorMultiplier.toFixed(2)}x Mutator` : ''}
+                {stats.mutatorMultiplier > 1.01
+                  ? `${stats.mutatorMultiplier.toFixed(2)}x Mutator`
+                  : ''}
                 {stats.mutatorMultiplier > 1.01 && stats.prestigeBonusPct > 0 ? ' · ' : ''}
                 {stats.prestigeBonusPct > 0 ? `+${stats.prestigeBonusPct}% Prestige` : ''}
               </div>
@@ -136,7 +138,10 @@ export function EndScreenModal({
 
           {/* Combat Medals Earned */}
           {stats.medals.length > 0 && (
-            <div className="p-3.5 bg-zinc-900 border border-amber-500/35 space-y-2" data-testid="end-screen-medals">
+            <div
+              className="p-3.5 bg-zinc-900 border border-amber-500/35 space-y-2"
+              data-testid="end-screen-medals"
+            >
               <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-400 font-bold">
                 <Award className="w-3.5 h-3.5" />
                 Combat Medals Earned ({stats.medals.length})
@@ -159,7 +164,10 @@ export function EndScreenModal({
 
           {/* Per-Weapon Performance Breakdown */}
           {stats.weaponStats.length > 0 && (
-            <div className="border border-zinc-800 overflow-x-auto" data-testid="end-screen-weapon-stats">
+            <div
+              className="border border-zinc-800 overflow-x-auto"
+              data-testid="end-screen-weapon-stats"
+            >
               <table className="w-full min-w-[380px] text-left font-mono text-[11px]">
                 <thead className="bg-zinc-900 text-zinc-400 uppercase text-[10px] border-b border-zinc-800">
                   <tr>

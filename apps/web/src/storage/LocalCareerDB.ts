@@ -1,12 +1,14 @@
-import type {
-  AchievementDef,
-  CareerBundle,
-  CareerProfile,
-  ContractMetric,
-  DailyContract,
-  GameModeId,
-  LeaderboardEntry,
-  WorldId,
+import {
+  GAME_MODE_IDS,
+  WORLD_IDS,
+  type AchievementDef,
+  type CareerBundle,
+  type CareerProfile,
+  type ContractMetric,
+  type DailyContract,
+  type GameModeId,
+  type LeaderboardEntry,
+  type WorldId,
 } from '@bastion/shared';
 
 export type { CareerBundle };
@@ -28,16 +30,76 @@ export const RANK_TITLES: readonly { rank: number; title: string; minXp: number 
 ];
 
 export const ACHIEVEMENTS_CATALOG: readonly AchievementDef[] = [
-  { id: 'first_blood', title: 'First Blood', description: 'Record your first career elimination.', rewardCredits: 150, rewardXp: 120 },
-  { id: 'sharpshooter', title: 'Sharpshooter', description: 'Land 10 career headshots.', rewardCredits: 300, rewardXp: 240 },
-  { id: 'blade_runner', title: 'Blade Runner', description: 'Eliminate a hostile with a melee knife strike.', rewardCredits: 250, rewardXp: 200 },
-  { id: 'demolitionist', title: 'Demolitionist', description: 'Shatter 6 destructible crates or glass panels.', rewardCredits: 220, rewardXp: 180 },
-  { id: 'tactical_engineer', title: 'Tactical Engineer', description: 'Score 3 eliminations using gadgets or killstreaks.', rewardCredits: 350, rewardXp: 260 },
-  { id: 'boss_slayer', title: 'Titan Slayer', description: 'Defeat the TITAN-X Armored Mech Boss.', rewardCredits: 600, rewardXp: 500 },
-  { id: 'unstoppable', title: 'Unstoppable', description: 'Achieve a 5+ elimination streak in a single run.', rewardCredits: 320, rewardXp: 250 },
-  { id: 'victor', title: 'Sector Cleared', description: 'Win 3 career matches in any mode.', rewardCredits: 400, rewardXp: 320 },
-  { id: 'century_club', title: 'Century Club', description: 'Reach 50 total career eliminations.', rewardCredits: 500, rewardXp: 400 },
-  { id: 'veteran_officer', title: 'Veteran Officer', description: 'Reach Career Rank 5 (Lieutenant).', rewardCredits: 550, rewardXp: 350 },
+  {
+    id: 'first_blood',
+    title: 'First Blood',
+    description: 'Record your first career elimination.',
+    rewardCredits: 150,
+    rewardXp: 120,
+  },
+  {
+    id: 'sharpshooter',
+    title: 'Sharpshooter',
+    description: 'Land 10 career headshots.',
+    rewardCredits: 300,
+    rewardXp: 240,
+  },
+  {
+    id: 'blade_runner',
+    title: 'Blade Runner',
+    description: 'Eliminate a hostile with a melee knife strike.',
+    rewardCredits: 250,
+    rewardXp: 200,
+  },
+  {
+    id: 'demolitionist',
+    title: 'Demolitionist',
+    description: 'Shatter 6 destructible crates or glass panels.',
+    rewardCredits: 220,
+    rewardXp: 180,
+  },
+  {
+    id: 'tactical_engineer',
+    title: 'Tactical Engineer',
+    description: 'Score 3 eliminations using gadgets or killstreaks.',
+    rewardCredits: 350,
+    rewardXp: 260,
+  },
+  {
+    id: 'boss_slayer',
+    title: 'Titan Slayer',
+    description: 'Defeat the TITAN-X Armored Mech Boss.',
+    rewardCredits: 600,
+    rewardXp: 500,
+  },
+  {
+    id: 'unstoppable',
+    title: 'Unstoppable',
+    description: 'Achieve a 5+ elimination streak in a single run.',
+    rewardCredits: 320,
+    rewardXp: 250,
+  },
+  {
+    id: 'victor',
+    title: 'Sector Cleared',
+    description: 'Win 3 career matches in any mode.',
+    rewardCredits: 400,
+    rewardXp: 320,
+  },
+  {
+    id: 'century_club',
+    title: 'Century Club',
+    description: 'Reach 50 total career eliminations.',
+    rewardCredits: 500,
+    rewardXp: 400,
+  },
+  {
+    id: 'veteran_officer',
+    title: 'Veteran Officer',
+    description: 'Reach Career Rank 5 (Lieutenant).',
+    rewardCredits: 550,
+    rewardXp: 350,
+  },
 ];
 
 export const PRESTIGE_XP_REQUIREMENT = 12500;
@@ -101,7 +163,13 @@ export function getRankInfo(xp: number): {
     }
   }
   const progressPct = next
-    ? Math.min(100, Math.max(0, Math.round(((xp - current.minXp) / Math.max(1, next.minXp - current.minXp)) * 100)))
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(((xp - current.minXp) / Math.max(1, next.minXp - current.minXp)) * 100),
+        ),
+      )
     : 100;
   return {
     rank: current.rank,
@@ -124,7 +192,7 @@ export function getIsoWeekKey(now = new Date()): string {
   const dayNum = tmp.getUTCDay() || 7;
   tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((tmp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  const weekNo = Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
   return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
@@ -137,12 +205,54 @@ export function generateDailyContracts(dateKey: string): DailyContract[] {
     rewardCredits: number;
     rewardXp: number;
   }> = [
-    { title: 'Precision Marksman', description: 'Score 6 headshots in combat.', metric: 'headshots', target: 6, rewardCredits: 350, rewardXp: 240 },
-    { title: 'Sector Sweep', description: 'Eliminate 15 hostile combatants.', metric: 'kills', target: 15, rewardCredits: 400, rewardXp: 280 },
-    { title: 'Breach & Clear', description: 'Destroy 4 crates or glass panels.', metric: 'destructibles', target: 4, rewardCredits: 280, rewardXp: 180 },
-    { title: 'Close Quarters', description: 'Score 2 melee knife eliminations.', metric: 'meleeKills', target: 2, rewardCredits: 360, rewardXp: 250 },
-    { title: 'Tech Superiority', description: 'Eliminate 3 hostiles with turrets, mines, or orbital strikes.', metric: 'gadgetKills', target: 3, rewardCredits: 450, rewardXp: 300 },
-    { title: 'Mission Accomplished', description: 'Win 1 match in any game mode.', metric: 'matchesWon', target: 1, rewardCredits: 420, rewardXp: 320 },
+    {
+      title: 'Precision Marksman',
+      description: 'Score 6 headshots in combat.',
+      metric: 'headshots',
+      target: 6,
+      rewardCredits: 350,
+      rewardXp: 240,
+    },
+    {
+      title: 'Sector Sweep',
+      description: 'Eliminate 15 hostile combatants.',
+      metric: 'kills',
+      target: 15,
+      rewardCredits: 400,
+      rewardXp: 280,
+    },
+    {
+      title: 'Breach & Clear',
+      description: 'Destroy 4 crates or glass panels.',
+      metric: 'destructibles',
+      target: 4,
+      rewardCredits: 280,
+      rewardXp: 180,
+    },
+    {
+      title: 'Close Quarters',
+      description: 'Score 2 melee knife eliminations.',
+      metric: 'meleeKills',
+      target: 2,
+      rewardCredits: 360,
+      rewardXp: 250,
+    },
+    {
+      title: 'Tech Superiority',
+      description: 'Eliminate 3 hostiles with turrets, mines, or orbital strikes.',
+      metric: 'gadgetKills',
+      target: 3,
+      rewardCredits: 450,
+      rewardXp: 300,
+    },
+    {
+      title: 'Mission Accomplished',
+      description: 'Win 1 match in any game mode.',
+      metric: 'matchesWon',
+      target: 1,
+      rewardCredits: 420,
+      rewardXp: 320,
+    },
   ];
 
   // Deterministic rotation per calendar date
@@ -176,11 +286,46 @@ export function generateWeeklyContracts(weekKey: string): DailyContract[] {
     rewardCredits: number;
     rewardXp: number;
   }> = [
-    { title: 'Weekly Vanguard', description: 'Eliminate 60 hostile combatants this week.', metric: 'kills', target: 60, rewardCredits: 1100, rewardXp: 900 },
-    { title: 'Surgical Precision', description: 'Land 24 precision headshots this week.', metric: 'headshots', target: 24, rewardCredits: 1050, rewardXp: 850 },
-    { title: 'Campaign Dominance', description: 'Win 4 tactical operations this week.', metric: 'matchesWon', target: 4, rewardCredits: 1200, rewardXp: 1000 },
-    { title: 'Demolition Spec', description: 'Shatter 15 crates or cover panels this week.', metric: 'destructibles', target: 15, rewardCredits: 850, rewardXp: 650 },
-    { title: 'Tech Arsenal', description: 'Score 10 gadget or killstreak eliminations.', metric: 'gadgetKills', target: 10, rewardCredits: 1150, rewardXp: 920 },
+    {
+      title: 'Weekly Vanguard',
+      description: 'Eliminate 60 hostile combatants this week.',
+      metric: 'kills',
+      target: 60,
+      rewardCredits: 1100,
+      rewardXp: 900,
+    },
+    {
+      title: 'Surgical Precision',
+      description: 'Land 24 precision headshots this week.',
+      metric: 'headshots',
+      target: 24,
+      rewardCredits: 1050,
+      rewardXp: 850,
+    },
+    {
+      title: 'Campaign Dominance',
+      description: 'Win 4 tactical operations this week.',
+      metric: 'matchesWon',
+      target: 4,
+      rewardCredits: 1200,
+      rewardXp: 1000,
+    },
+    {
+      title: 'Demolition Spec',
+      description: 'Shatter 15 crates or cover panels this week.',
+      metric: 'destructibles',
+      target: 15,
+      rewardCredits: 850,
+      rewardXp: 650,
+    },
+    {
+      title: 'Tech Arsenal',
+      description: 'Score 10 gadget or killstreak eliminations.',
+      metric: 'gadgetKills',
+      target: 10,
+      rewardCredits: 1150,
+      rewardXp: 920,
+    },
   ];
 
   let seed = 0;
@@ -227,12 +372,84 @@ export function createDefaultProfile(): CareerProfile {
 export function createSeededLeaderboard(): LeaderboardEntry[] {
   const baseTs = Date.now() - 86400 * 1000;
   return [
-    { id: 'seed_1', callsign: 'VALKYRIE', score: 6450, kills: 32, headshots: 14, accuracyPercent: 64, modeId: 'survival', worldId: 'obsidian_foundry', outcome: 'victory', timestamp: baseTs, isSeeded: true },
-    { id: 'seed_2', callsign: 'GHOST-7', score: 5120, kills: 24, headshots: 11, accuracyPercent: 58, modeId: 'elimination', worldId: 'bastion_courtyard', outcome: 'victory', timestamp: baseTs + 1000, isSeeded: true },
-    { id: 'seed_3', callsign: 'IRONCLAD', score: 4280, kills: 21, headshots: 7, accuracyPercent: 49, modeId: 'domination', worldId: 'frostbite_outpost', outcome: 'victory', timestamp: baseTs + 2000, isSeeded: true },
-    { id: 'seed_4', callsign: 'KESTREL', score: 3490, kills: 18, headshots: 9, accuracyPercent: 54, modeId: 'time_attack', worldId: 'neon_citadel', outcome: 'victory', timestamp: baseTs + 3000, isSeeded: true },
-    { id: 'seed_5', callsign: 'CIPHER', score: 2740, kills: 14, headshots: 5, accuracyPercent: 46, modeId: 'defusal', worldId: 'bastion_courtyard', outcome: 'victory', timestamp: baseTs + 4000, isSeeded: true },
-    { id: 'seed_6', callsign: 'NOMAD', score: 1850, kills: 10, headshots: 3, accuracyPercent: 41, modeId: 'gun_game', worldId: 'obsidian_foundry', outcome: 'victory', timestamp: baseTs + 5000, isSeeded: true },
+    {
+      id: 'seed_1',
+      callsign: 'VALKYRIE',
+      score: 6450,
+      kills: 32,
+      headshots: 14,
+      accuracyPercent: 64,
+      modeId: 'survival',
+      worldId: 'obsidian_foundry',
+      outcome: 'victory',
+      timestamp: baseTs,
+      isSeeded: true,
+    },
+    {
+      id: 'seed_2',
+      callsign: 'GHOST-7',
+      score: 5120,
+      kills: 24,
+      headshots: 11,
+      accuracyPercent: 58,
+      modeId: 'elimination',
+      worldId: 'bastion_courtyard',
+      outcome: 'victory',
+      timestamp: baseTs + 1000,
+      isSeeded: true,
+    },
+    {
+      id: 'seed_3',
+      callsign: 'IRONCLAD',
+      score: 4280,
+      kills: 21,
+      headshots: 7,
+      accuracyPercent: 49,
+      modeId: 'domination',
+      worldId: 'frostbite_outpost',
+      outcome: 'victory',
+      timestamp: baseTs + 2000,
+      isSeeded: true,
+    },
+    {
+      id: 'seed_4',
+      callsign: 'KESTREL',
+      score: 3490,
+      kills: 18,
+      headshots: 9,
+      accuracyPercent: 54,
+      modeId: 'time_attack',
+      worldId: 'neon_citadel',
+      outcome: 'victory',
+      timestamp: baseTs + 3000,
+      isSeeded: true,
+    },
+    {
+      id: 'seed_5',
+      callsign: 'CIPHER',
+      score: 2740,
+      kills: 14,
+      headshots: 5,
+      accuracyPercent: 46,
+      modeId: 'defusal',
+      worldId: 'bastion_courtyard',
+      outcome: 'victory',
+      timestamp: baseTs + 4000,
+      isSeeded: true,
+    },
+    {
+      id: 'seed_6',
+      callsign: 'NOMAD',
+      score: 1850,
+      kills: 10,
+      headshots: 3,
+      accuracyPercent: 41,
+      modeId: 'gun_game',
+      worldId: 'obsidian_foundry',
+      outcome: 'victory',
+      timestamp: baseTs + 5000,
+      isSeeded: true,
+    },
   ];
 }
 
@@ -265,12 +482,10 @@ export function applyMatchToCareer(
   achievementCredits: number;
 } {
   const prestigeMult = getPrestigeMultiplier(bundle.profile.prestigeLevel ?? 0);
-  const extraMult = typeof delta.xpMultiplier === 'number' && delta.xpMultiplier > 0 ? delta.xpMultiplier : 1;
+  const extraMult =
+    typeof delta.xpMultiplier === 'number' && delta.xpMultiplier > 0 ? delta.xpMultiplier : 1;
   const rawBaseXp =
-    delta.kills * 35 +
-    delta.headshots * 20 +
-    delta.bossesSlain * 250 +
-    (delta.won ? 220 : 60);
+    delta.kills * 35 + delta.headshots * 20 + delta.bossesSlain * 250 + (delta.won ? 220 : 60);
   const baseXp = Math.round(rawBaseXp * prestigeMult * extraMult);
 
   const p: CareerProfile = {
@@ -479,39 +694,167 @@ function writeBundleToIDB(db: IDBDatabase, bundle: CareerBundle): Promise<void> 
   });
 }
 
-function loadFallbackBundle(): CareerBundle {
+const VALID_MODES = new Set<string>(GAME_MODE_IDS);
+const VALID_WORLDS = new Set<string>(WORLD_IDS);
+const VALID_CONTRACT_METRICS = new Set<ContractMetric>([
+  'kills',
+  'headshots',
+  'meleeKills',
+  'destructibles',
+  'matchesWon',
+  'gadgetKills',
+]);
+
+function nonNegInt(val: unknown, fallback = 0, max = 2_000_000_000): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(0, Math.min(max, Math.floor(val)));
+}
+
+function sanitizeContractsList(
+  raw: unknown,
+  dateKey: string,
+  fallbackFn: (key: string) => DailyContract[],
+): DailyContract[] {
+  if (!Array.isArray(raw) || raw.length !== 3) return fallbackFn(dateKey);
+  if ((raw[0] as Partial<DailyContract> | undefined)?.dateKey !== dateKey)
+    return fallbackFn(dateKey);
+  const out: DailyContract[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i] as Partial<DailyContract> | null | undefined;
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.id !== 'string' ||
+      typeof item.title !== 'string' ||
+      !VALID_CONTRACT_METRICS.has(item.metric as ContractMetric)
+    ) {
+      return fallbackFn(dateKey);
+    }
+    const target = Math.max(1, nonNegInt(item.target, 1, 10_000));
+    out.push({
+      id: item.id.slice(0, 48),
+      dateKey,
+      title: item.title.slice(0, 64),
+      description: typeof item.description === 'string' ? item.description.slice(0, 140) : '',
+      metric: item.metric as ContractMetric,
+      target,
+      progress: Math.min(target, nonNegInt(item.progress, 0, target)),
+      rewardCredits: nonNegInt(item.rewardCredits, 250, 50_000),
+      rewardXp: nonNegInt(item.rewardXp, 200, 50_000),
+      claimed: Boolean(item.claimed),
+    });
+  }
+  return out;
+}
+
+export function sanitizeCareerBundle(
+  raw: unknown,
+  storageEngine: 'IndexedDB' | 'LocalStorage' = 'LocalStorage',
+): CareerBundle {
   const today = getTodayDateKey();
   const weekKey = getIsoWeekKey();
+  const defProfile = createDefaultProfile();
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<CareerBundle>) : {};
+  const rawProf =
+    obj.profile && typeof obj.profile === 'object' && !Array.isArray(obj.profile)
+      ? (obj.profile as Partial<CareerProfile>)
+      : {};
+
+  const cleanCallsign =
+    typeof rawProf.callsign === 'string'
+      ? rawProf.callsign
+          .trim()
+          .replace(/[^A-Za-z0-9 _-]/g, '')
+          .slice(0, 20)
+      : '';
+
+  const profile: CareerProfile = {
+    id: 'primary',
+    callsign: cleanCallsign.length >= 2 ? cleanCallsign : defProfile.callsign,
+    xp: nonNegInt(rawProf.xp, defProfile.xp, 50_000_000),
+    prestigeLevel: nonNegInt(rawProf.prestigeLevel, defProfile.prestigeLevel, 50),
+    totalKills: nonNegInt(rawProf.totalKills, 0, 10_000_000),
+    totalHeadshots: nonNegInt(rawProf.totalHeadshots, 0, 10_000_000),
+    totalMeleeKills: nonNegInt(rawProf.totalMeleeKills, 0, 10_000_000),
+    totalGadgetKills: nonNegInt(rawProf.totalGadgetKills, 0, 10_000_000),
+    totalBossesSlain: nonNegInt(rawProf.totalBossesSlain, 0, 1_000_000),
+    totalDestructiblesBroken: nonNegInt(rawProf.totalDestructiblesBroken, 0, 10_000_000),
+    totalMatches: nonNegInt(rawProf.totalMatches, 0, 1_000_000),
+    totalWins: nonNegInt(rawProf.totalWins, 0, 1_000_000),
+    highestStreak: nonNegInt(rawProf.highestStreak, 0, 100_000),
+    unlockedAchievements: Array.isArray(rawProf.unlockedAchievements)
+      ? Array.from(
+          new Set(
+            rawProf.unlockedAchievements.filter(
+              (a): a is string => typeof a === 'string' && a.length > 0 && a.length <= 48,
+            ),
+          ),
+        )
+      : [],
+    updatedAt: nonNegInt(rawProf.updatedAt, Date.now(), 9_999_999_999_999),
+  };
+
+  const contracts = sanitizeContractsList(obj.contracts, today, generateDailyContracts);
+  const weeklyContracts = sanitizeContractsList(
+    obj.weeklyContracts,
+    weekKey,
+    generateWeeklyContracts,
+  );
+
+  const leaderboardRaw = Array.isArray(obj.leaderboard) ? obj.leaderboard : [];
+  const leaderboard: LeaderboardEntry[] = [];
+  for (const row of leaderboardRaw.slice(0, 60)) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Partial<LeaderboardEntry>;
+    if (
+      typeof r.id !== 'string' ||
+      typeof r.callsign !== 'string' ||
+      !VALID_MODES.has(String(r.modeId)) ||
+      !VALID_WORLDS.has(String(r.worldId))
+    ) {
+      continue;
+    }
+    leaderboard.push({
+      id: r.id.slice(0, 48),
+      callsign: r.callsign.trim().slice(0, 20) || 'OPERATIVE',
+      score: nonNegInt(r.score, 0, 2_000_000),
+      kills: nonNegInt(r.kills, 0, 5_000),
+      headshots: nonNegInt(r.headshots, 0, 5_000),
+      accuracyPercent: Math.min(100, nonNegInt(r.accuracyPercent, 0, 100)),
+      modeId: r.modeId as GameModeId,
+      worldId: r.worldId as WorldId,
+      outcome: r.outcome === 'victory' ? 'victory' : 'defeat',
+      timestamp: nonNegInt(r.timestamp, Date.now(), 9_999_999_999_999),
+      ...(r.isSeeded ? { isSeeded: true } : {}),
+    });
+  }
+
+  return {
+    profile,
+    contracts,
+    weeklyContracts,
+    leaderboard:
+      leaderboard.length > 0
+        ? leaderboard.sort((a, b) => b.score - a.score)
+        : createSeededLeaderboard(),
+    storageEngine,
+  };
+}
+
+function loadFallbackBundle(): CareerBundle {
   try {
     const raw = localStorage.getItem(FALLBACK_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<CareerBundle>;
-      const contracts =
-        Array.isArray(parsed.contracts) && parsed.contracts[0]?.dateKey === today
-          ? parsed.contracts
-          : generateDailyContracts(today);
-      const weeklyContracts =
-        Array.isArray(parsed.weeklyContracts) && parsed.weeklyContracts[0]?.dateKey === weekKey
-          ? parsed.weeklyContracts
-          : generateWeeklyContracts(weekKey);
-      return {
-        profile: parsed.profile ? { ...createDefaultProfile(), ...parsed.profile } : createDefaultProfile(),
-        contracts,
-        weeklyContracts,
-        leaderboard:
-          Array.isArray(parsed.leaderboard) && parsed.leaderboard.length > 0
-            ? parsed.leaderboard
-            : createSeededLeaderboard(),
-        storageEngine: 'LocalStorage',
-      };
+      return sanitizeCareerBundle(JSON.parse(raw), 'LocalStorage');
     }
   } catch {
     // Ignore storage errors
   }
   return {
     profile: createDefaultProfile(),
-    contracts: generateDailyContracts(today),
-    weeklyContracts: generateWeeklyContracts(weekKey),
+    contracts: generateDailyContracts(getTodayDateKey()),
+    weeklyContracts: generateWeeklyContracts(getIsoWeekKey()),
     leaderboard: createSeededLeaderboard(),
     storageEngine: 'LocalStorage',
   };
@@ -581,7 +924,10 @@ export class LocalCareerDB {
 
   public getSnapshot(): CareerBundle {
     return {
-      profile: { ...this.bundle.profile, unlockedAchievements: [...this.bundle.profile.unlockedAchievements] },
+      profile: {
+        ...this.bundle.profile,
+        unlockedAchievements: [...this.bundle.profile.unlockedAchievements],
+      },
       contracts: this.bundle.contracts.map((c) => ({ ...c })),
       weeklyContracts: this.bundle.weeklyContracts.map((c) => ({ ...c })),
       leaderboard: this.bundle.leaderboard.map((l) => ({ ...l })),
@@ -610,7 +956,12 @@ export class LocalCareerDB {
   }
 
   public async setCallsign(rawCallsign: string): Promise<CareerBundle> {
-    const clean = rawCallsign.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 14) || 'VANGUARD-01';
+    const clean =
+      rawCallsign
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '')
+        .slice(0, 14) || 'VANGUARD-01';
     const next: CareerBundle = {
       ...this.bundle,
       profile: { ...this.bundle.profile, callsign: clean, updatedAt: Date.now() },
@@ -622,28 +973,20 @@ export class LocalCareerDB {
     return JSON.stringify(this.bundle, null, 2);
   }
 
-  public async importJson(jsonText: string): Promise<{ ok: boolean; bundle: CareerBundle; message: string }> {
+  public async importJson(
+    jsonText: string,
+  ): Promise<{ ok: boolean; bundle: CareerBundle; message: string }> {
     try {
       const parsed = JSON.parse(jsonText) as Partial<CareerBundle>;
-      if (!parsed.profile || typeof parsed.profile.callsign !== 'string') {
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        !parsed.profile ||
+        typeof parsed.profile.callsign !== 'string'
+      ) {
         return { ok: false, bundle: this.getSnapshot(), message: 'Invalid backup file format' };
       }
-      const next: CareerBundle = {
-        profile: { ...createDefaultProfile(), ...parsed.profile },
-        contracts:
-          Array.isArray(parsed.contracts) && parsed.contracts.length === 3
-            ? parsed.contracts
-            : generateDailyContracts(getTodayDateKey()),
-        weeklyContracts:
-          Array.isArray(parsed.weeklyContracts) && parsed.weeklyContracts.length === 3
-            ? parsed.weeklyContracts
-            : generateWeeklyContracts(getIsoWeekKey()),
-        leaderboard:
-          Array.isArray(parsed.leaderboard) && parsed.leaderboard.length > 0
-            ? parsed.leaderboard
-            : createSeededLeaderboard(),
-        storageEngine: this.db ? 'IndexedDB' : 'LocalStorage',
-      };
+      const next = sanitizeCareerBundle(parsed, this.db ? 'IndexedDB' : 'LocalStorage');
       const saved = await this.persist(next);
       return { ok: true, bundle: saved, message: 'Career database imported' };
     } catch {

@@ -9,13 +9,7 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import { getBiomeBossDefinition, type BiomeBossDefinition } from '../data/OperatorAbilities';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { PlayerController } from '../player/PlayerController';
-import type {
-  BossHudState,
-  CoopBossSyncState,
-  RadarBlip,
-  Vec3Tuple,
-  WorldId,
-} from '../types/game';
+import type { BossHudState, CoopBossSyncState, RadarBlip, Vec3Tuple, WorldId } from '../types/game';
 import {
   applyBossPlateDamage,
   createBossArmorPlates,
@@ -56,11 +50,15 @@ export class BossManager {
   private readonly leftLeg = new THREE.Group();
   private readonly rightLeg = new THREE.Group();
   private readonly shieldRing: THREE.Mesh;
+  private readonly shieldRingMat: THREE.MeshBasicMaterial;
   private readonly reactorMat: THREE.MeshBasicMaterial;
   private readonly armorMat: THREE.MeshStandardMaterial;
   private readonly darkMat: THREE.MeshStandardMaterial;
   private readonly flashMat: THREE.MeshBasicMaterial;
-  private readonly flashTargets: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material | THREE.Material[] }> = [];
+  private readonly flashTargets: Array<{
+    mesh: THREE.Mesh;
+    baseMat: THREE.Material | THREE.Material[];
+  }> = [];
   private skinnedBoss: SkinnedModelInstance | null = null;
   private loadedAssetKey: string | null = null;
   private disposed = false;
@@ -128,30 +126,60 @@ export class BossManager {
       legGroup.position.set(sideX, 1.55, 0);
       addPart(legGroup, new THREE.BoxGeometry(0.62, 1.1, 0.72), this.darkMat, 0, -0.45, 0, false);
       addPart(legGroup, new THREE.BoxGeometry(0.76, 0.95, 0.85), this.armorMat, 0, -1.05, 0.08);
-      addPart(legGroup, new THREE.BoxGeometry(0.95, 0.28, 1.25), this.darkMat, 0, -1.42, 0.18, false);
+      addPart(
+        legGroup,
+        new THREE.BoxGeometry(0.95, 0.28, 1.25),
+        this.darkMat,
+        0,
+        -1.42,
+        0.18,
+        false,
+      );
       this.proceduralGroup.add(legGroup);
     };
     buildLeg(this.leftLeg, -0.82);
     buildLeg(this.rightLeg, 0.82);
 
-    addPart(this.proceduralGroup, new THREE.BoxGeometry(2.1, 0.48, 1.25), this.darkMat, 0, 1.62, 0, false);
+    addPart(
+      this.proceduralGroup,
+      new THREE.BoxGeometry(2.1, 0.48, 1.25),
+      this.darkMat,
+      0,
+      1.62,
+      0,
+      false,
+    );
     this.torsoPivot.position.set(0, 1.9, 0);
     this.proceduralGroup.add(this.torsoPivot);
     addPart(this.torsoPivot, new THREE.BoxGeometry(2.35, 1.45, 1.45), this.armorMat, 0, 0.78, 0);
-    addPart(this.torsoPivot, new THREE.OctahedronGeometry(0.42, 1), this.reactorMat, 0, 0.86, 0.76, false);
+    addPart(
+      this.torsoPivot,
+      new THREE.OctahedronGeometry(0.42, 1),
+      this.reactorMat,
+      0,
+      0.86,
+      0.76,
+      false,
+    );
     addPart(this.torsoPivot, new THREE.BoxGeometry(0.86, 0.56, 0.82), this.armorMat, 0, 1.72, 0.08);
-    addPart(this.torsoPivot, new THREE.BoxGeometry(0.68, 0.16, 0.18), this.reactorMat, 0, 1.74, 0.48, false);
+    addPart(
+      this.torsoPivot,
+      new THREE.BoxGeometry(0.68, 0.16, 0.18),
+      this.reactorMat,
+      0,
+      1.74,
+      0.48,
+      false,
+    );
 
     // Phase 2 Energy Shield Ring
-    this.shieldRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.2, 0.09, 8, 28),
-      new THREE.MeshBasicMaterial({
-        color: 0xff2d2d,
-        transparent: true,
-        opacity: 0.82,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
+    this.shieldRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff2d2d,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+    });
+    this.shieldRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.09, 8, 28), this.shieldRingMat);
     this.shieldRing.rotation.x = Math.PI / 2;
     this.shieldRing.position.y = 1.9;
     this.shieldRing.visible = false;
@@ -189,6 +217,12 @@ export class BossManager {
     this.loadedAssetKey = keySignature;
 
     if (this.skinnedBoss) {
+      const oldMeshes = new Set<THREE.Mesh>(this.skinnedBoss.meshes);
+      for (let i = this.flashTargets.length - 1; i >= 0; i--) {
+        if (oldMeshes.has(this.flashTargets[i].mesh)) {
+          this.flashTargets.splice(i, 1);
+        }
+      }
       this.skinnedBoss.mixer.stopAllAction();
       disposeObjectSafe(this.skinnedBoss.group);
       this.skinnedHolder.remove(this.skinnedBoss.group);
@@ -589,7 +623,11 @@ export class BossManager {
       if (this.attackAnimTimer > 0) {
         this.skinnedBoss.playIntent('attack', 0.12, 1.15);
       } else if (isAdvancing) {
-        this.skinnedBoss.playIntent(this.phase === 2 ? 'run' : 'walk', 0.2, this.phase === 2 ? 1.1 : 0.9);
+        this.skinnedBoss.playIntent(
+          this.phase === 2 ? 'run' : 'walk',
+          0.2,
+          this.phase === 2 ? 1.1 : 0.9,
+        );
       } else {
         this.skinnedBoss.playIntent('idle', 0.22, 1.0);
       }
@@ -705,7 +743,10 @@ export class BossManager {
         for (const part of this.flashTargets) part.mesh.material = part.baseMat;
       }
     }
-    this.mechRoot.position.lerp(new THREE.Vector3(this.pos.x, this.pos.y, this.pos.z), Math.min(1, realDt * 12));
+    this.mechRoot.position.lerp(
+      new THREE.Vector3(this.pos.x, this.pos.y, this.pos.z),
+      Math.min(1, realDt * 12),
+    );
     this.mechRoot.rotation.y = this.yaw;
     this.mechRoot.visible = true;
     this.skinnedBoss?.mixer.update(realDt);
@@ -753,6 +794,15 @@ export class BossManager {
   public dispose(): void {
     this.disposed = true;
     this.skinnedBoss?.mixer.stopAllAction();
+    for (const entry of this.plateMeshes.values()) {
+      entry.mesh.geometry.dispose();
+      entry.mat.dispose();
+      this.plateHolder.remove(entry.mesh);
+    }
+    this.plateMeshes.clear();
+    this.flashTargets.length = 0;
+    this.shieldRing.geometry.dispose();
+    this.shieldRingMat.dispose();
     disposeObjectSafe(this.group);
     this.armorMat.dispose();
     this.darkMat.dispose();

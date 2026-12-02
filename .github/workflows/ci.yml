@@ -52,6 +52,9 @@ jobs:
       - name: Lint all workspaces
         run: pnpm lint
 
+      - name: Verify formatting across repository
+        run: pnpm format:check
+
       - name: Typecheck all workspaces
         run: pnpm typecheck
 
@@ -61,7 +64,7 @@ jobs:
       - name: Run PostgreSQL Drizzle migrations, seed & integration tests
         env:
           DATABASE_URL: postgresql://bastion:bastion_dev_password@localhost:5432/bastion
-          RUN_PG_TESTS: "true"
+          RUN_PG_TESTS: 'true'
         run: |
           pnpm db:migrate
           pnpm db:seed

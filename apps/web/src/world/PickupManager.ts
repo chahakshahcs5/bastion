@@ -216,91 +216,178 @@ export class PickupManager {
       .catch(() => {});
 
     if (type === 'medkit') {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.42), this.ownedMaterials.medWhite);
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, 0.34, 0.42),
+        this.ownedMaterials.medWhite,
+      );
       box.castShadow = true;
-      const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.45), this.ownedMaterials.medCross);
-      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.45), this.ownedMaterials.medCross);
+      const hBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.08, 0.45),
+        this.ownedMaterials.medCross,
+      );
+      const vBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.22, 0.45),
+        this.ownedMaterials.medCross,
+      );
       fallback.add(box, hBar, vBar);
     } else if (type === 'armor') {
       // Tactical ballistic plate vest icon
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.16), this.ownedMaterials.armorPlate);
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.54, 0.16),
+        this.ownedMaterials.armorPlate,
+      );
       plate.castShadow = true;
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.2), this.ownedMaterials.armorGlow);
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.1, 0.2),
+        this.ownedMaterials.armorGlow,
+      );
       trim.position.y = 0.08;
-      const buckleL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.18), this.sharedMaterials.steelTrim);
+      const buckleL = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.14, 0.18),
+        this.sharedMaterials.steelTrim,
+      );
       buckleL.position.set(-0.14, 0.28, 0);
       const buckleR = buckleL.clone();
       buckleR.position.x = 0.14;
       fallback.add(plate, trim, buckleL, buckleR);
     } else if (type === 'ammo') {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.38), this.ownedMaterials.ammoCase);
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.32, 0.38),
+        this.ownedMaterials.ammoCase,
+      );
       box.castShadow = true;
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.06, 0.41), this.sharedMaterials.steelDark);
+      const lid = new THREE.Mesh(
+        new THREE.BoxGeometry(0.61, 0.06, 0.41),
+        this.sharedMaterials.steelDark,
+      );
       lid.position.y = 0.16;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.4), this.ownedMaterials.ammoStripe);
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.07, 0.4),
+        this.ownedMaterials.ammoStripe,
+      );
       fallback.add(box, lid, stripe);
     } else if (type === 'grenade') {
       // Twin frag canister satchel
-      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.34, 0.28), this.ownedMaterials.grenadeBody);
+      const pouch = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.34, 0.28),
+        this.ownedMaterials.grenadeBody,
+      );
       pouch.castShadow = true;
-      const orbL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), this.ownedMaterials.grenadeGlow);
+      const orbL = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12, 10, 8),
+        this.ownedMaterials.grenadeGlow,
+      );
       orbL.position.set(-0.12, 0.22, 0);
       const orbR = orbL.clone();
       orbR.position.x = 0.12;
       fallback.add(pouch, orbL, orbR);
     } else if (type === 'credits') {
       // Gold tactical credit bar stack
-      const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.28), this.ownedMaterials.creditGold);
+      const bar1 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.14, 0.28),
+        this.ownedMaterials.creditGold,
+      );
       bar1.position.y = -0.06;
-      const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), this.ownedMaterials.creditGold);
+      const bar2 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.14, 0.24),
+        this.ownedMaterials.creditGold,
+      );
       bar2.position.set(0, 0.08, 0);
       bar2.rotation.y = 0.24;
-      const halo = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), this.ownedMaterials.creditGold);
+      const halo = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.14, 0),
+        this.ownedMaterials.creditGold,
+      );
       halo.position.y = 0.28;
       fallback.add(bar1, bar2, halo);
     } else if (type === 'quad_damage') {
       // Twin golden-orange damage core with gyroscopic rings
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.ownedMaterials.quadCore);
-      const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 20), this.ownedMaterials.creditGold);
-      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 8, 20), this.ownedMaterials.quadCore);
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.24, 0),
+        this.ownedMaterials.quadCore,
+      );
+      const ringA = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.032, 8, 20),
+        this.ownedMaterials.creditGold,
+      );
+      const ringB = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.032, 8, 20),
+        this.ownedMaterials.quadCore,
+      );
       ringB.rotation.x = Math.PI * 0.5;
       fallback.add(core, ringA, ringB);
     } else if (type === 'gadget_pack') {
       // Tactical drone/gadget tech case with twin glowing antennas
-      const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.32, 0.36), this.ownedMaterials.intelDark);
+      const caseBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.32, 0.36),
+        this.ownedMaterials.intelDark,
+      );
       caseBox.castShadow = true;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.38), this.ownedMaterials.gadgetCyan);
-      const antL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), this.ownedMaterials.gadgetCyan);
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.08, 0.38),
+        this.ownedMaterials.gadgetCyan,
+      );
+      const antL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6),
+        this.ownedMaterials.gadgetCyan,
+      );
       antL.position.set(-0.16, 0.28, 0);
       const antR = antL.clone();
       antR.position.x = 0.16;
       fallback.add(caseBox, strip, antL, antR);
     } else if (type === 'adrenaline') {
       // Twin emerald adrenaline stim vials
-      const vialL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.48, 10), this.ownedMaterials.adrenalineGreen);
+      const vialL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 0.48, 10),
+        this.ownedMaterials.adrenalineGreen,
+      );
       vialL.position.x = -0.1;
       const vialR = vialL.clone();
       vialR.position.x = 0.1;
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.16), this.sharedMaterials.steelTrim);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.03, 8, 18), this.ownedMaterials.adrenalineGreen);
+      const brace = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.12, 0.16),
+        this.sharedMaterials.steelTrim,
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.26, 0.03, 8, 18),
+        this.ownedMaterials.adrenalineGreen,
+      );
       ring.rotation.x = Math.PI * 0.5;
       fallback.add(vialL, vialR, brace, ring);
     } else if (type === 'intel_cache') {
       // Classified gold-trimmed tactical server briefcase
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.24), this.ownedMaterials.intelDark);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.4, 0.24),
+        this.ownedMaterials.intelDark,
+      );
       body.castShadow = true;
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), this.ownedMaterials.creditGold);
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.08, 0.08),
+        this.ownedMaterials.creditGold,
+      );
       handle.position.y = 0.25;
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.27), this.ownedMaterials.creditGold);
+      const lock = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.09, 0.27),
+        this.ownedMaterials.creditGold,
+      );
       fallback.add(body, handle, lock);
     } else {
       // Overdrive combat stim crystal injector
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.56, 10), this.ownedMaterials.overdriveViolet);
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.56, 10),
+        this.ownedMaterials.overdriveViolet,
+      );
       cyl.rotation.z = 0.35;
-      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 10), this.sharedMaterials.steelTrim);
+      const capTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.08, 10),
+        this.sharedMaterials.steelTrim,
+      );
       capTop.position.set(-0.08, 0.24, 0);
       capTop.rotation.z = 0.35;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 18), this.ownedMaterials.overdriveViolet);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.035, 8, 18),
+        this.ownedMaterials.overdriveViolet,
+      );
       fallback.add(cyl, capTop, ring);
     }
     return g;

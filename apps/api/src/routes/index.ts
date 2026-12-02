@@ -20,7 +20,10 @@ export interface ApiRouterDependencies {
 export function createApiRouter(deps: ApiRouterDependencies): Router {
   const router = Router();
 
-  router.use('/health', createHealthRouter({ checkDbHealth: deps.checkDbHealth, roomManager: deps.roomManager }));
+  router.use(
+    '/health',
+    createHealthRouter({ checkDbHealth: deps.checkDbHealth, roomManager: deps.roomManager }),
+  );
   router.use('/rooms', createRoomsRouter(deps.roomManager));
   router.use('/auth', createAuthRouter(deps.authService));
   router.use('/sync', createSyncRouter(deps.authService, deps.syncService));

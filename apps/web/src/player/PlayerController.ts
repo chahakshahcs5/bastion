@@ -377,16 +377,11 @@ export class PlayerController {
     const mouseSens = (0.0022 * settings.mouseSensitivity) / zoomDiv;
     const gamepadSens = 0.0022 / zoomDiv;
     const ySign = settings.invertY ? 1 : -1;
-    const totalYawDelta =
-      input.lookDeltaX * mouseSens + input.gamepadLookDeltaX * gamepadSens;
+    const totalYawDelta = input.lookDeltaX * mouseSens + input.gamepadLookDeltaX * gamepadSens;
     const totalPitchDelta =
       (input.lookDeltaY * mouseSens + input.gamepadLookDeltaY * gamepadSens) * ySign;
     this.yaw -= totalYawDelta;
-    this.pitch = clamp(
-      this.pitch + totalPitchDelta,
-      -Math.PI * 0.46,
-      Math.PI * 0.46,
-    );
+    this.pitch = clamp(this.pitch + totalPitchDelta, -Math.PI * 0.46, Math.PI * 0.46);
 
     // Smoothly track mouse/controller sway for weapon viewmodel
     const swayScale = 1 - adsFactor * 0.72;
@@ -536,7 +531,11 @@ export class PlayerController {
         if (this.isSliding) {
           const progress = clamp(1 - this.slideTimer / 0.62, 0, 1);
           const slideSpeed = computeSlideSpeed(
-            SPRINT_SPEED * this.operator.speedMult * perkSpeedMult * overdriveMult * this.extraSpeedMult,
+            SPRINT_SPEED *
+              this.operator.speedMult *
+              perkSpeedMult *
+              overdriveMult *
+              this.extraSpeedMult,
             progress,
           );
           this.velocity.x = this.slideDirX * slideSpeed;
@@ -563,7 +562,7 @@ export class PlayerController {
           this.velocity.z = damp(this.velocity.z, wishZ * maxSpeed, accel, dt);
         }
 
-      // Jump with coyote time, input buffer, and Thruster Double Jump
+        // Jump with coyote time, input buffer, and Thruster Double Jump
         if (this.grounded) {
           this.coyoteTimer = COYOTE_TIME;
           this.airTime = 0;
@@ -584,7 +583,9 @@ export class PlayerController {
           (lowGrav ? 0.48 : 1.0) * this.levelGravityMult * this.hazardGravityMult;
         const effGravity = GRAVITY * combinedGravMult;
         const effJumpVel =
-          combinedGravMult < 0.85 ? JUMP_VELOCITY * (1 + (1 - combinedGravMult) * 0.22) : JUMP_VELOCITY;
+          combinedGravMult < 0.85
+            ? JUMP_VELOCITY * (1 + (1 - combinedGravMult) * 0.22)
+            : JUMP_VELOCITY;
 
         // Wall-Run detection (airborne + moving forward beside a vertical wall)
         this.wallRunCooldown = Math.max(0, this.wallRunCooldown - dt);
@@ -737,7 +738,13 @@ export class PlayerController {
       this.landingDip = damp(this.landingDip, 0, 12, dt);
 
       // Dynamic FOV combining Base FOV, ADS Zoom, and Sprint/Overdrive offset
-      const sprintBoost = this.isSprinting ? 6.0 : this.overdriveTimer > 0 ? 4.5 : this.isCrouching ? -3.0 : 0;
+      const sprintBoost = this.isSprinting
+        ? 6.0
+        : this.overdriveTimer > 0
+          ? 4.5
+          : this.isCrouching
+            ? -3.0
+            : 0;
       this.currentFovOffset = damp(this.currentFovOffset, sprintBoost * (1 - adsFactor), 10, dt);
       const targetFov = clamp((settings.fov + this.currentFovOffset) / effectiveZoom, 14, 110);
       this.currentFov = damp(this.currentFov, targetFov, 16, dt);
@@ -811,9 +818,7 @@ export class PlayerController {
       // Anchor slightly above right shoulder
       const rightX = Math.cos(finalYaw);
       const rightZ = -Math.sin(finalYaw);
-      const anchorX = this.position.x + rightX * shoulderRight;
       const anchorY = eyeY + shoulderUp;
-      const anchorZ = this.position.z + rightZ * shoulderRight;
 
       // Backward vector opposite to camera look direction
       const cosP = Math.cos(finalPitch);

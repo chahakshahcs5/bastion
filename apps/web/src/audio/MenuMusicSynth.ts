@@ -2,10 +2,30 @@ import { clamp } from '../utils/MathUtils';
 
 // D minor tactical progression: Dm -> Bb -> Gm -> A7sus4 (4 bars each = 16-bar evolving phrase)
 const CHORD_PROGRESSION = [
-  { root: 73.42, bass: 73.42, pad: [146.83, 220.0, 261.63, 329.63], arp: [293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 329.63, 440.0] }, // Dm9
-  { root: 58.27, bass: 58.27, pad: [116.54, 174.61, 220.0, 293.66], arp: [233.08, 293.66, 349.23, 440.0, 349.23, 293.66, 349.23, 523.25] }, // BbMaj7
-  { root: 49.0, bass: 49.0, pad: [98.0, 146.83, 174.61, 233.08], arp: [196.0, 233.08, 293.66, 349.23, 293.66, 233.08, 261.63, 293.66] }, // Gm7
-  { root: 55.0, bass: 55.0, pad: [110.0, 164.81, 220.0, 277.18], arp: [220.0, 277.18, 329.63, 440.0, 392.0, 329.63, 293.66, 329.63] }, // A7 / Asus
+  {
+    root: 73.42,
+    bass: 73.42,
+    pad: [146.83, 220.0, 261.63, 329.63],
+    arp: [293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 329.63, 440.0],
+  }, // Dm9
+  {
+    root: 58.27,
+    bass: 58.27,
+    pad: [116.54, 174.61, 220.0, 293.66],
+    arp: [233.08, 293.66, 349.23, 440.0, 349.23, 293.66, 349.23, 523.25],
+  }, // BbMaj7
+  {
+    root: 49.0,
+    bass: 49.0,
+    pad: [98.0, 146.83, 174.61, 233.08],
+    arp: [196.0, 233.08, 293.66, 349.23, 293.66, 233.08, 261.63, 293.66],
+  }, // Gm7
+  {
+    root: 55.0,
+    bass: 55.0,
+    pad: [110.0, 164.81, 220.0, 277.18],
+    arp: [220.0, 277.18, 329.63, 440.0, 392.0, 329.63, 293.66, 329.63],
+  }, // A7 / Asus
 ] as const;
 
 const BPM = 96;
@@ -175,9 +195,7 @@ export class MenuMusicSynth {
     // 4. Haunting Tactical Synth-Bell Motif (8th-note syncopated melody with echo delay)
     if (stepInBar % 2 === 0) {
       const motifIndex = (stepInBar / 2) % chord.arp.length;
-      const playMask = bar % 4 === 3
-        ? [1, 0, 1, 1, 0, 1, 0, 1]
-        : [1, 0, 0, 1, 1, 0, 1, 0];
+      const playMask = bar % 4 === 3 ? [1, 0, 1, 1, 0, 1, 0, 1] : [1, 0, 0, 1, 1, 0, 1, 0];
       if (playMask[motifIndex]) {
         const freq = chord.arp[motifIndex] * (bar >= 8 && motifIndex === 3 ? 2 : 1);
         this.triggerMotifNote(freq, time, bar >= 8 ? 0.2 : 0.14);

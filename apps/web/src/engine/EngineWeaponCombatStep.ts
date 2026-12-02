@@ -309,6 +309,9 @@ export function stepWeaponAndGearCombat(
       }
     }
     for (const hit of grouped.values()) {
+      if (!hit.isMelee) {
+        ctx.mpClient.syncWeaponImmediate(activeWeaponDef.id);
+      }
       ctx.mpClient.sendPvpHit({
         targetId: hit.targetId,
         weaponId: hit.isMelee ? 'combat_knife' : activeWeaponDef.id,
@@ -383,7 +386,12 @@ export function stepWeaponAndGearCombat(
         ctx.weapon.triggerHitMarker('head');
         ctx.audio.playHitMarker(true);
         ctx.weaponStats.recordHit('combat_knife', 'COMBAT KNIFE', dmg, false, bRes.killed);
-        ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'Combat Knife', bRes.shatteredPlateLabel);
+        ctx.handleBossDamageResult(
+          bRes.killed,
+          bRes.enteredPhase2,
+          'Combat Knife',
+          bRes.shatteredPlateLabel,
+        );
       }
     } else if (shotOutcome.meleeHitEnemyId) {
       const dmg = Math.round(95 * oneHitMult);
@@ -570,7 +578,11 @@ export function stepWeaponAndGearCombat(
         }
         if (shotOutcome.overclockElement === 'incendiary' && !dmgRes.killed) {
           const burnDmg = Math.max(10, Math.round(finalDmg * 0.25));
-          const burnRes = ctx.enemies.damageEnemy(shotOutcome.hitEnemyId, burnDmg, ctx.player.position);
+          const burnRes = ctx.enemies.damageEnemy(
+            shotOutcome.hitEnemyId,
+            burnDmg,
+            ctx.player.position,
+          );
           if (burnRes.killed) {
             ctx.handleEnemyKilled(
               burnRes,

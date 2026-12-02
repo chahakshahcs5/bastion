@@ -197,9 +197,7 @@ export function buildHudSnapshot(ctx: EngineContext): HudSnapshot {
     gauntletWave: state.wave,
     armorPlates: state.armorPlates,
     platingProgress:
-      state.platingTimer > 0
-        ? clamp(1 - state.platingTimer / ARMOR_PLATE_DURATION_SEC, 0, 1)
-        : 0,
+      state.platingTimer > 0 ? clamp(1 - state.platingTimer / ARMOR_PLATE_DURATION_SEC, 0, 1) : 0,
     selfReviveKits: state.selfReviveKits,
     isDowned: state.isDowned,
     reviveProgress: state.reviveProgress,

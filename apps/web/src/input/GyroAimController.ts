@@ -105,7 +105,7 @@ export class GyroAimController {
     const angle =
       typeof screen !== 'undefined' && screen.orientation
         ? screen.orientation.angle
-        : (window as unknown as { orientation?: number }).orientation ?? 0;
+        : ((window as unknown as { orientation?: number }).orientation ?? 0);
 
     let yawDeg = -dAlpha;
     let pitchDeg = -dBeta;

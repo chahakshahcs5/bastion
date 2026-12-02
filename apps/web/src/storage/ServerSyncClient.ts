@@ -53,7 +53,9 @@ export async function checkServerHealth(): Promise<boolean> {
 export async function registerServerAccount(
   callsign: string,
   password: string,
-): Promise<{ ok: true; user: ServerAccountUser } | { ok: false; error: string; offline?: boolean }> {
+): Promise<
+  { ok: true; user: ServerAccountUser } | { ok: false; error: string; offline?: boolean }
+> {
   try {
     const res = await fetch(apiUrl('/api/auth/register'), {
       method: 'POST',
@@ -80,7 +82,9 @@ export async function registerServerAccount(
 export async function loginServerAccount(
   callsign: string,
   password: string,
-): Promise<{ ok: true; user: ServerAccountUser } | { ok: false; error: string; offline?: boolean }> {
+): Promise<
+  { ok: true; user: ServerAccountUser } | { ok: false; error: string; offline?: boolean }
+> {
   try {
     const res = await fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
@@ -168,7 +172,8 @@ export async function fetchGlobalLeaderboard(
   modeFilter?: string,
 ): Promise<{ ok: true; entries: GlobalLeaderboardEntry[] } | { ok: false; error: string }> {
   try {
-    const query = modeFilter && modeFilter !== 'all' ? `?mode=${encodeURIComponent(modeFilter)}` : '';
+    const query =
+      modeFilter && modeFilter !== 'all' ? `?mode=${encodeURIComponent(modeFilter)}` : '';
     const res = await fetch(apiUrl(`/api/leaderboard${query}`), { cache: 'no-store' });
     const data = (await res.json()) as {
       ok?: boolean;

@@ -1,4 +1,15 @@
-import { CloudRain, Crosshair, Flame, Layers, Lock, Map as MapIcon, Play, ShieldAlert, Star, X } from 'lucide-react';
+import {
+  CloudRain,
+  Crosshair,
+  Flame,
+  Layers,
+  Lock,
+  Map as MapIcon,
+  Play,
+  ShieldAlert,
+  Star,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { GAME_MODES } from '../data/GameModes';
 import { MUTATORS_CATALOG, computeMutatorMultiplier } from '../data/PerksAndMutators';
@@ -201,9 +212,7 @@ export function MissionSetupModal({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                        {m.shortDesc}
-                      </p>
+                      <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">{m.shortDesc}</p>
                     </div>
                     <div className="font-mono text-[10px] uppercase tracking-wider text-amber-400/90 pt-1 border-t border-zinc-800/80">
                       Objective: {m.objectiveLabel}
@@ -335,9 +344,7 @@ export function MissionSetupModal({
                                 <Star
                                   key={idx}
                                   className={`w-3 h-3 ${
-                                    idx <= stars
-                                      ? 'text-amber-400 fill-amber-400'
-                                      : 'text-zinc-700'
+                                    idx <= stars ? 'text-amber-400 fill-amber-400' : 'text-zinc-700'
                                   }`}
                                 />
                               ))}
@@ -459,9 +466,7 @@ export function MissionSetupModal({
                           </span>
                           <span
                             className={`px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                              active
-                                ? 'bg-amber-500 text-zinc-950'
-                                : 'bg-zinc-800 text-amber-400'
+                              active ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-800 text-amber-400'
                             }`}
                           >
                             +{mut.bonusPct}% CR/XP

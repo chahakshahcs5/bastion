@@ -32,7 +32,11 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
           compact ? 'px-2.5 py-1' : 'px-3 py-2'
         } ${className}`}
       >
-        {isIOS ? <Smartphone className="w-3.5 h-3.5 shrink-0" /> : <Download className="w-3.5 h-3.5 shrink-0" />}
+        {isIOS ? (
+          <Smartphone className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <Download className="w-3.5 h-3.5 shrink-0" />
+        )}
         <span>{compact ? 'Install App' : 'Install BASTION App'}</span>
       </button>
 
@@ -60,10 +64,16 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
             </p>
             <ol className="space-y-2 text-zinc-200 list-decimal list-inside">
               <li>
-                Tap the <Share className="inline w-3.5 h-3.5 mx-0.5 text-sky-400" /> Share button in your browser toolbar.
+                Tap the <Share className="inline w-3.5 h-3.5 mx-0.5 text-sky-400" /> Share button in
+                your browser toolbar.
               </li>
-              <li>Select <span className="text-amber-400 font-bold">Add to Home Screen</span>.</li>
-              <li>Launch <span className="text-amber-400 font-bold">BASTION</span> from your home screen.</li>
+              <li>
+                Select <span className="text-amber-400 font-bold">Add to Home Screen</span>.
+              </li>
+              <li>
+                Launch <span className="text-amber-400 font-bold">BASTION</span> from your home
+                screen.
+              </li>
             </ol>
             <button
               type="button"

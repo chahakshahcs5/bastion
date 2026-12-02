@@ -162,11 +162,7 @@ export class WeatherManager {
     return { fogColor, fogDensity, sunIntensity, hemiIntensity };
   }
 
-  public update(
-    dt: number,
-    cameraPos: THREE.Vector3,
-    sunLight?: THREE.DirectionalLight,
-  ): void {
+  public update(dt: number, cameraPos: THREE.Vector3, sunLight?: THREE.DirectionalLight): void {
     if (this.weather === 'rain' && sunLight) {
       this.lightningTimer -= dt;
       if (this.lightningTimer <= 0) {

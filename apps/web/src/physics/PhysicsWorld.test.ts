@@ -143,7 +143,10 @@ test('real Rapier3D jump rises to full apex and lands cleanly back on ground wit
     }
 
     assert.ok(peakY > 1.35 && peakY < 1.8, `Jump ${jumpNum + 1} peakY out of range: ${peakY}`);
-    assert.ok(landedFrame > 20 && landedFrame < 65, `Jump ${jumpNum + 1} failed to land cleanly: frame=${landedFrame}, y=${pos.y}`);
+    assert.ok(
+      landedFrame > 20 && landedFrame < 65,
+      `Jump ${jumpNum + 1} failed to land cleanly: frame=${landedFrame}, y=${pos.y}`,
+    );
     assert.ok(pos.y < 0.03, `Jump ${jumpNum + 1} hovered above ground after landing: y=${pos.y}`);
     assert.equal(grounded, true, `Jump ${jumpNum + 1} must finish grounded`);
   }
@@ -164,4 +167,3 @@ test('real Rapier3D jump rises to full apex and lands cleanly back on ground wit
   assert.ok(pos.y < 0.03, `Expected player to fall from 3m ledge to ground, got y=${pos.y}`);
   assert.equal(grounded, true);
 });
-

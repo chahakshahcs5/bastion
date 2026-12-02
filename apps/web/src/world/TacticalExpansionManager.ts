@@ -865,9 +865,7 @@ export class TacticalExpansionManager {
       if (d.armed) {
         d.fuseSec -= dt;
         const blink = Math.sin(d.fuseSec * 22) > 0;
-        (d.c4Light.material as THREE.MeshBasicMaterial).color.setHex(
-          blink ? 0xef4444 : 0xfde047,
-        );
+        (d.c4Light.material as THREE.MeshBasicMaterial).color.setHex(blink ? 0xef4444 : 0xfde047);
         if (d.fuseSec <= 0) {
           d.breached = true;
           d.armed = false;
@@ -1087,10 +1085,20 @@ export class TacticalExpansionManager {
   public getRadarBlips(): RadarBlip[] {
     const blips: RadarBlip[] = [];
     if (this.aWallDef) {
-      blips.push({ x: this.aWallDef.centerX, z: this.aWallDef.centerZ, kind: 'a_wall', label: 'A-W' });
+      blips.push({
+        x: this.aWallDef.centerX,
+        z: this.aWallDef.centerZ,
+        kind: 'a_wall',
+        label: 'A-W',
+      });
     }
     if (this.bounty) {
-      blips.push({ x: this.bounty.position.x, z: this.bounty.position.z, kind: 'bounty', label: 'HVT' });
+      blips.push({
+        x: this.bounty.position.x,
+        z: this.bounty.position.z,
+        kind: 'bounty',
+        label: 'HVT',
+      });
     }
     for (const g of this.generators) {
       if (!g.destroyed) {

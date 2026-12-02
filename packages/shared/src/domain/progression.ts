@@ -6,19 +6,10 @@ export type CrosshairStyle = 'cross' | 'dot' | 'circle' | 'tpost';
 export type ScopeReticleTheme = 'amber' | 'emerald' | 'crimson' | 'cyan';
 
 export type PerkId =
-  | 'fast_regen'
-  | 'scavenger'
-  | 'flak_jacket'
-  | 'dead_silence'
-  | 'sleight_reload'
-  | 'bounty_hunter';
+  'fast_regen' | 'scavenger' | 'flak_jacket' | 'dead_silence' | 'sleight_reload' | 'bounty_hunter';
 
 export type MutatorId =
-  | 'headshots_only'
-  | 'low_gravity'
-  | 'one_hit_tactical'
-  | 'fog_of_war'
-  | 'boss_rush';
+  'headshots_only' | 'low_gravity' | 'one_hit_tactical' | 'fog_of_war' | 'boss_rush';
 
 export interface LoadoutPreset {
   id: string;
@@ -48,7 +39,8 @@ export type KeybindAction =
   | 'zoomCycle'
   | 'buyAmmo'
   | 'cameraToggle'
-  | 'armory';
+  | 'armory'
+  | 'operatorAbility';
 
 export type KeybindMap = Record<KeybindAction, string>;
 
@@ -221,12 +213,7 @@ export interface CareerProfile {
 }
 
 export type ContractMetric =
-  | 'kills'
-  | 'headshots'
-  | 'meleeKills'
-  | 'destructibles'
-  | 'matchesWon'
-  | 'gadgetKills';
+  'kills' | 'headshots' | 'meleeKills' | 'destructibles' | 'matchesWon' | 'gadgetKills';
 
 export interface DailyContract {
   id: string;

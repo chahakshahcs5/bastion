@@ -12,13 +12,14 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+        includeAssets: [],
+        includeManifestIcons: false,
         manifest: {
           id: '/',
           name: 'BASTION — Tactical Procedural FPS',
           short_name: 'BASTION',
           description:
-            'Tactical procedural 3D First & Third-Person Shooter with 30 weapons, 8 arenas, 13 modes, controller & mobile touch controls.',
+            'Tactical procedural 3D First & Third-Person Shooter with 34 weapons, 8 arenas, 13 modes, controller & mobile touch controls.',
           start_url: '/',
           scope: '/',
           display: 'fullscreen',
@@ -49,17 +50,18 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,woff,woff2}'],
-          globIgnores: ['**/assets/**'],
+          // Ignore 3D models/audio/textures copied from public/assets while precaching Vite JS/CSS/WASM bundles
+          globIgnores: ['assets/**/*.{glb,ogg,wav,mp3,jpg,png}'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/.*/i,
+              urlPattern: /\/assets\/.*\.(?:glb|ogg|wav|mp3|jpg|png)(?:\?.*)?$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'bastion-game-assets-v2',
-                expiration: { maxEntries: 260, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
@@ -87,6 +89,24 @@ export default defineConfig(() => {
         },
       }),
     ],
+    build: {
+      chunkSizeWarningLimit: 4600,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-three', test: /node_modules[\\/]three/, priority: 3 },
+              { name: 'vendor-rapier', test: /node_modules[\\/]@dimforge/, priority: 3 },
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](?:react|react-dom|lucide-react)/,
+                priority: 2,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {

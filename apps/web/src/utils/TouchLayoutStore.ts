@@ -78,7 +78,8 @@ export const TOUCH_LAYOUT_PRESETS: Record<
   },
   four_finger_claw: {
     name: '4-Finger Claw',
-    description: 'Top-corner fire & ADS triggers for index fingers; right thumb focuses on aim & movement.',
+    description:
+      'Top-corner fire & ADS triggers for index fingers; right thumb focuses on aim & movement.',
     layout: {
       joystick: { x: 12, y: 76, scale: 1.0, opacity: 0.9 },
       fireLeft: { x: 11, y: 41, scale: 1.2, opacity: 0.95, hidden: false },
@@ -98,7 +99,8 @@ export const TOUCH_LAYOUT_PRESETS: Record<
   },
   left_handed: {
     name: 'Left-Handed Mirror',
-    description: 'Mirrors joystick to bottom-right and primary fire & action cluster to bottom-left.',
+    description:
+      'Mirrors joystick to bottom-right and primary fire & action cluster to bottom-left.',
     layout: {
       joystick: { x: 89, y: 76, scale: 1.0, opacity: 0.92 },
       fireLeft: { x: 94, y: 49, scale: 1.0, opacity: 0.9, hidden: false },
@@ -182,7 +184,9 @@ export function loadTouchLayout(): TouchLayoutConfig {
   try {
     const raw = localStorage.getItem(TOUCH_LAYOUT_STORAGE_KEY);
     if (!raw) return createDefaultTouchLayout();
-    const parsed = JSON.parse(raw) as Partial<Record<TouchControlId, Partial<TouchControlPlacement>>>;
+    const parsed = JSON.parse(raw) as Partial<
+      Record<TouchControlId, Partial<TouchControlPlacement>>
+    >;
     return sanitizeTouchLayout(parsed);
   } catch {
     return createDefaultTouchLayout();

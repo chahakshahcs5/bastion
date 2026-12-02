@@ -1,10 +1,5 @@
 import * as THREE from 'three';
-import type {
-  RadarBlip,
-  ScorestreakHudState,
-  ScorestreakId,
-  Vec3Tuple,
-} from '../types/game';
+import type { RadarBlip, ScorestreakHudState, ScorestreakId, Vec3Tuple } from '../types/game';
 import { clamp } from '../utils/MathUtils';
 import {
   advanceScorestreakOnKill,

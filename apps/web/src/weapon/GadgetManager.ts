@@ -123,7 +123,10 @@ export class GadgetManager {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.52), this.metalMat);
       const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), this.cyanMat);
       sensor.position.set(0, 0.14, 0.24);
-      const barrelL = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.58, 6), this.metalMat);
+      const barrelL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 0.58, 6),
+        this.metalMat,
+      );
       barrelL.rotation.x = Math.PI / 2;
       barrelL.position.set(-0.11, 0, 0.44);
       const barrelR = barrelL.clone();
@@ -199,7 +202,10 @@ export class GadgetManager {
 
       // Dual red laser tripwire beams
       for (const ang of [-0.32, 0.32]) {
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 3.0, 5), this.laserMat);
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.008, 0.008, 3.0, 5),
+          this.laserMat,
+        );
         beam.rotation.x = Math.PI / 2;
         beam.rotation.z = ang;
         beam.position.set(Math.sin(ang) * 1.45, 0.18, Math.cos(ang) * 1.45);
@@ -218,11 +224,7 @@ export class GadgetManager {
 
     // Orbital Strike Beacon [7]
     const eye = player.getEyePosition();
-    const hit = physics.castWorldRay(
-      eye,
-      { x: fwd.x, y: fwd.y, z: fwd.z },
-      68,
-    );
+    const hit = physics.castWorldRay(eye, { x: fwd.x, y: fwd.y, z: fwd.z }, 68);
     const targetPos: Vec3Tuple = hit
       ? { x: clamp(hit.point.x, -38, 38), y: hit.point.y, z: clamp(hit.point.z, -38, 38) }
       : {
@@ -283,7 +285,12 @@ export class GadgetManager {
     physics: PhysicsWorld,
     vfx: VfxManager,
     audio: AudioEngine,
-    onGadgetKill: (label: string, bountyCredits: number, scoreValue: number, pos: Vec3Tuple) => void,
+    onGadgetKill: (
+      label: string,
+      bountyCredits: number,
+      scoreValue: number,
+      pos: Vec3Tuple,
+    ) => void,
     onBossDamaged: (killed: boolean, enteredPhase2: boolean) => void,
     onDestructiblesBroken: (count: number) => void,
   ): void {

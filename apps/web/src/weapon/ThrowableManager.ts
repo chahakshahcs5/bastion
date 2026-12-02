@@ -25,10 +25,7 @@ interface ActiveProjectile {
  * cooling fins, thermal cores, EMP coils, or recon radar orbs).
  * Reused identically in-flight AND inside the Armory 3D Showroom Preview.
  */
-export function buildThrowableVisualGroup(
-  type: ThrowableType,
-  scaleMult = 1.0,
-): THREE.Group {
+export function buildThrowableVisualGroup(type: ThrowableType, scaleMult = 1.0): THREE.Group {
   const def = getThrowableById(type);
   const root = new THREE.Group();
   const ownedMats: THREE.Material[] = [];
@@ -232,13 +229,7 @@ export class ThrowableManager {
     this.subGeo = new THREE.OctahedronGeometry(0.055, 0);
     this.discGeo = new THREE.CircleGeometry(1.0, 22);
     this.sensorGeo = new THREE.CylinderGeometry(0.08, 0.12, 0.24, 10);
-    this.sharedGeos.push(
-      this.bodyGeo,
-      this.capGeo,
-      this.subGeo,
-      this.discGeo,
-      this.sensorGeo,
-    );
+    this.sharedGeos.push(this.bodyGeo, this.capGeo, this.subGeo, this.discGeo, this.sensorGeo);
 
     this.thermiteMat = new THREE.MeshBasicMaterial({
       color: 0xff6a1a,
@@ -338,11 +329,7 @@ export class ThrowableManager {
 
     // Natural ballistic parabola: smooth pitch-aware lob lift that respects aiming down/up
     const throwSpeed =
-      type === 'sensor'
-        ? 23.5
-        : type === 'thermite' || type === 'cryo'
-          ? 19.2
-          : 17.8;
+      type === 'sensor' ? 23.5 : type === 'thermite' || type === 'cryo' ? 19.2 : 17.8;
     const horizontalFactor = Math.max(0, 1 - Math.abs(dirVec.y) * 1.15);
     const upwardLift = type === 'sensor' ? 1.4 * horizontalFactor : 2.35 * horizontalFactor;
     const vel = new THREE.Vector3(
@@ -417,10 +404,7 @@ export class ThrowableManager {
       const py = from.y + dy * t;
       const pz = from.z + dz * t;
       if (
-        dist3D(
-          { x: px, y: py, z: pz },
-          { x: s.center.x, y: s.center.y + 1.4, z: s.center.z },
-        ) <
+        dist3D({ x: px, y: py, z: pz }, { x: s.center.x, y: s.center.y + 1.4, z: s.center.z }) <
         s.radius * 0.72
       ) {
         return true;
@@ -442,8 +426,7 @@ export class ThrowableManager {
       p.fuseTimer -= dt;
       p.vel.y -= 18.8 * dt;
 
-      const impactDetonates =
-        p.type === 'thermite' || p.type === 'cryo' || p.type === 'sensor';
+      const impactDetonates = p.type === 'thermite' || p.type === 'cryo' || p.type === 'sensor';
 
       const stepDist = p.vel.length() * dt;
       if (stepDist > 0.001) {

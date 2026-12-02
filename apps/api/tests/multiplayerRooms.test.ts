@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PVP_TARGET_KILLS } from '@bastion/shared';
-import { MultiplayerRoomManager, type PvpHitResult } from '../src/services/multiplayerRooms.service.js';
+import {
+  MultiplayerRoomManager,
+  type PvpHitResult,
+} from '../src/services/multiplayerRooms.service.js';
 
 test('MultiplayerRoomManager creates 6-char rooms, enforces room isolation, switching, and host migration', () => {
   const mgr = new MultiplayerRoomManager();
-  const created = mgr.createRoom('p1', 'ALPHA', 'coop', 'bastion_courtyard', 'aegis', 'ak74_raider');
+  const created = mgr.createRoom(
+    'p1',
+    'ALPHA',
+    'coop',
+    'bastion_courtyard',
+    'aegis',
+    'ak74_raider',
+  );
   assert.equal(created.ok, true);
+  if (!created.ok) return;
   assert.equal(created.room.code.length, 6);
   assert.equal(created.room.hostId, 'p1');
   assert.equal(created.room.players.length, 1);
@@ -33,6 +44,8 @@ test('MultiplayerRoomManager creates 6-char rooms, enforces room isolation, swit
 
   // Switching rooms returns previous room snapshot for host migration notification
   const switched = mgr.createRoom('p1', 'ALPHA', 'pvp', 'neon_citadel');
+  assert.equal(switched.ok, true);
+  if (!switched.ok) return;
   assert.ok(switched.leftPrevious?.room);
   assert.equal(switched.leftPrevious.room.hostId, 'p2');
   assert.equal(switched.leftPrevious.room.players.length, 1);
@@ -47,12 +60,16 @@ test('MultiplayerRoomManager creates 6-char rooms, enforces room isolation, swit
 test('MultiplayerRoomManager enforces started state, server-authoritative weapon/armor PvP hits, respawns, and win condition', () => {
   const mgr = new MultiplayerRoomManager();
   const coop = mgr.createRoom('a1', 'COOP-1', 'coop', 'neon_citadel');
+  assert.equal(coop.ok, true);
+  if (!coop.ok) return;
   mgr.joinRoom(coop.room.code, 'a2', 'COOP-2');
   mgr.startMatch('a1');
   const coopHit = mgr.applyPvpHit('a1', 'a2', { weaponId: 'm41_carbine', distance: 10 });
   assert.equal(coopHit.ok, false);
 
   const pvp = mgr.createRoom('v1', 'DUEL-1', 'pvp', 'neon_citadel', 'vanguard', 'awm_titan');
+  assert.equal(pvp.ok, true);
+  if (!pvp.ok) return;
   mgr.joinRoom(pvp.room.code, 'v2', 'DUEL-2', 'vanguard', 'm41_carbine');
 
   // Cannot apply PvP hits in lobby before match starts
@@ -130,4 +147,65 @@ test('MultiplayerRoomManager enforces started state, server-authoritative weapon
     assert.equal(finalRes.winnerId, 'v1');
     assert.equal(finalRes.room.started, false);
   }
+});
+
+test('MultiplayerRoomManager enforces max room cap, weapon ownership, global gun cooldown, and explosive range', () => {
+  const capped = new MultiplayerRoomManager(2);
+  const r1 = capped.createRoom('u1', 'ONE');
+  const r2 = capped.createRoom('u2', 'TWO');
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+
+  const rejected = capped.createRoom('u3', 'THREE');
+  assert.equal(rejected.ok, false);
+
+  // Player who is solo host in r1 can still switch rooms at cap because old room vacates
+  const switched = capped.createRoom('u1', 'ONE_SWITCHED');
+  assert.equal(switched.ok, true);
+
+  // Spoofing gauss_rail while holding p220_sidearm falls back to p220_sidearm (24 base, 16 at 73.5m spawn falloff)
+  const mgr = new MultiplayerRoomManager();
+  const roomRes = mgr.createRoom('p1', 'PISTOL', 'pvp', 'neon_citadel', 'vanguard', 'p220_sidearm');
+  assert.equal(roomRes.ok, true);
+  if (!roomRes.ok) return;
+  mgr.joinRoom(roomRes.room.code, 'p2', 'TARGET', 'vanguard', 'm41_carbine');
+  mgr.startMatch('p1');
+
+  const spoofAttempt = mgr.applyPvpHit('p1', 'p2', {
+    weaponId: 'gauss_rail',
+    distance: 10,
+    isHeadshot: false,
+    nowMs: 1_000,
+  });
+  assert.equal(spoofAttempt.ok, true);
+  if (spoofAttempt.ok) {
+    assert.equal(spoofAttempt.damage, 16);
+    assert.equal(spoofAttempt.weaponName, 'P220 Tactical');
+  }
+
+  // Attempting to switch spoofed gun weaponId immediately still respects gun cooldown
+  const rapidSwap = mgr.applyPvpHit('p1', 'p2', {
+    weaponId: 'm107_barrett',
+    distance: 10,
+    nowMs: 1_020,
+  });
+  assert.equal(rapidSwap.ok, false);
+
+  // Out-of-range melee rejected even with spoofed short distance
+  mgr.updatePlayerState('p1', { position: { x: -20, y: 0, z: 0 } });
+  mgr.updatePlayerState('p2', { position: { x: 20, y: 0, z: 0 } });
+  const farMelee = mgr.applyPvpHit('p1', 'p2', {
+    weaponId: 'combat_knife',
+    distance: 1,
+    nowMs: 5_000,
+  });
+  assert.equal(farMelee.ok, false);
+
+  // Valid auxiliary explosive source works when in range
+  const fragHit = mgr.applyPvpHit('p1', 'p2', {
+    weaponId: 'frag',
+    distance: 1,
+    nowMs: 5_000,
+  });
+  assert.equal(fragHit.ok, true);
 });

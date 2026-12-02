@@ -53,7 +53,12 @@ export interface SkinnedModelInstance {
   actions: Map<string, THREE.AnimationAction>;
   clipNames: string[];
   activeAction: THREE.AnimationAction | null;
-  playIntent: (intent: LocomotionClipIntent, fadeSec?: number, timeScale?: number, loopOnce?: boolean) => void;
+  playIntent: (
+    intent: LocomotionClipIntent,
+    fadeSec?: number,
+    timeScale?: number,
+    loopOnce?: boolean,
+  ) => void;
   materials: THREE.Material[];
   meshes: THREE.Mesh[];
   bones: SkinnedRigBones;
@@ -143,7 +148,11 @@ class AssetManagerImpl {
                 if (!mesh.isMesh || !mesh.material) return;
                 const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
                 for (const m of mats) {
-                  if (m instanceof THREE.MeshStandardMaterial && m.metalness > 0.85 && m.roughness < 0.25) {
+                  if (
+                    m instanceof THREE.MeshStandardMaterial &&
+                    m.metalness > 0.85 &&
+                    m.roughness < 0.25
+                  ) {
                     m.roughness = 0.3;
                   }
                 }
@@ -214,7 +223,10 @@ class AssetManagerImpl {
     return wrapper;
   }
 
-  public async instantiateStatic(url: string, opts: ModelInstantiateOptions = {}): Promise<THREE.Group> {
+  public async instantiateStatic(
+    url: string,
+    opts: ModelInstantiateOptions = {},
+  ): Promise<THREE.Group> {
     const gltf = await this.loadGltf(url);
     return this.instantiateStaticSync(gltf, opts);
   }
@@ -245,7 +257,8 @@ class AssetManagerImpl {
       if (!bones.spine2 && /Spine2$|UpperChest$/i.test(n)) bones.spine2 = obj;
       else if (!bones.head && /Head$/i.test(n)) bones.head = obj;
       else if (!bones.rightArm && /(RightArm|UpperArm\.R)$/i.test(n)) bones.rightArm = obj;
-      else if (!bones.rightForeArm && /(RightForeArm|LowerArm\.R)$/i.test(n)) bones.rightForeArm = obj;
+      else if (!bones.rightForeArm && /(RightForeArm|LowerArm\.R)$/i.test(n))
+        bones.rightForeArm = obj;
       else if (!bones.rightHand && /(RightHand|Hand\.R)$/i.test(n)) bones.rightHand = obj;
       else if (!bones.leftArm && /(LeftArm|UpperArm\.L)$/i.test(n)) bones.leftArm = obj;
       else if (!bones.leftForeArm && /(LeftForeArm|LowerArm\.L)$/i.test(n)) bones.leftForeArm = obj;
@@ -305,7 +318,10 @@ class AssetManagerImpl {
    * Extracts a normalized primary BufferGeometry from a static GLB (e.g. brass shell casing)
    * so pooled meshes can swap geometry seamlessly without extra draw calls.
    */
-  public async extractMergedFirstGeometry(url: string, targetMaxDim: number): Promise<THREE.BufferGeometry | null> {
+  public async extractMergedFirstGeometry(
+    url: string,
+    targetMaxDim: number,
+  ): Promise<THREE.BufferGeometry | null> {
     const gltf = await this.loadGltf(url);
     let foundMesh: THREE.Mesh | null = null;
     gltf.scene.traverse((obj) => {
@@ -540,4 +556,3 @@ export function poseArmsToHoldWeapon(
     aimBoneAtWorldTarget(b.leftForeArm, b.leftHand, leftHandWorld, 0.96);
   }
 }
-
