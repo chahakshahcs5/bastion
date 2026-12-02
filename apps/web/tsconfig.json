@@ -1,0 +1,5 @@
+{
+  "extends": "@bastion/tsconfig/react.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "exclude": ["dist", "dev-dist"]
+}

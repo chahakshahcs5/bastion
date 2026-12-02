@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#09090b" />
+  <rect x="24" y="24" width="464" height="464" fill="none" stroke="#27272a" stroke-width="10" />
+  <!-- Tactical Shield Frame -->
+  <polygon
+    points="256,66 410,126 392,318 256,442 120,318 102,126"
+    fill="#18181b"
+    stroke="#f59e0b"
+    stroke-width="18"
+    stroke-linejoin="miter"
+  />
+  <!-- Inner Precision Reticle -->
+  <circle cx="256" cy="244" r="78" fill="none" stroke="#f59e0b" stroke-width="12" />
+  <circle cx="256" cy="244" r="14" fill="#f59e0b" />
+  <line x1="256" y1="132" x2="256" y2="188" stroke="#f4f4f5" stroke-width="12" />
+  <line x1="256" y1="300" x2="256" y2="356" stroke="#f4f4f5" stroke-width="12" />
+  <line x1="144" y1="244" x2="200" y2="244" stroke="#f4f4f5" stroke-width="12" />
+  <line x1="312" y1="244" x2="368" y2="244" stroke="#f4f4f5" stroke-width="12" />
+</svg>
