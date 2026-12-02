@@ -314,12 +314,38 @@ export class PickupManager {
     }
   }
 
+  public getUnavailableIds(): string[] {
+    return this.items.filter((it) => !it.available).map((it) => it.def.id);
+  }
+
+  public applyUnavailableIds(ids: ReadonlyArray<string>): void {
+    const unavailSet = new Set(ids);
+    for (const item of this.items) {
+      const shouldBeAvailable = !unavailSet.has(item.def.id);
+      if (item.available !== shouldBeAvailable) {
+        item.available = shouldBeAvailable;
+        item.respawnTimer = shouldBeAvailable ? 0 : RESPAWN_SECONDS;
+        item.meshGroup.visible = shouldBeAvailable;
+      }
+    }
+  }
+
+  public tryCollectById(id: string): boolean {
+    const item = this.items.find((it) => it.def.id === id);
+    if (!item || !item.available) return false;
+    item.available = false;
+    item.respawnTimer = RESPAWN_SECONDS;
+    item.meshGroup.visible = false;
+    return true;
+  }
+
   public update(
     dt: number,
     elapsed: number,
     playerPos: Vec3Tuple,
     tryApply: (type: PickupType) => { collected: boolean; notice: string; colorHex: number },
     audio: AudioEngine,
+    onCollectedId?: (pickupId: string) => void,
   ): PickupCollectedEvent | null {
     let event: PickupCollectedEvent | null = null;
     for (let i = 0; i < this.items.length; i++) {
@@ -343,6 +369,7 @@ export class PickupManager {
           item.respawnTimer = RESPAWN_SECONDS;
           item.meshGroup.visible = false;
           audio.playPickup(item.def.type);
+          onCollectedId?.(item.def.id);
           event = {
             type: item.def.type,
             position: item.def.position,

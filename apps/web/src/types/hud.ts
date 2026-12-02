@@ -169,9 +169,21 @@ export interface MultiplayerRoomHudState {
   connected: boolean;
   roomCode: string | null;
   mode: MultiplayerMode;
+  isHost: boolean;
   playerCount: number;
+  targetPvpKills: number;
   pvpKills: number;
   pvpDeaths: number;
+  players: Array<{
+    id: string;
+    callsign: string;
+    hp: number;
+    maxHp: number;
+    alive: boolean;
+    downed: boolean;
+    kills: number;
+    deaths: number;
+  }>;
 }
 
 export interface GrappleHudState {

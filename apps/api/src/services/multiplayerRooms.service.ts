@@ -1,15 +1,25 @@
 import crypto from 'node:crypto';
 import {
   MAX_PLAYERS_PER_ROOM,
+  PVP_TARGET_KILLS,
+  WORLD_IDS,
+  applyArmorAndHealthDamage,
+  calculateDamage,
+  getAllPvpSpawnSlots,
+  getMultiplayerSpawnPoint,
+  getOperatorCombatSpec,
+  getWeaponCombatSpec,
   type MultiplayerMode,
   type MultiplayerRoomSnapshot,
   type PublicRoomSummary,
+  type PvpStandingsEntry,
   type RoomPlayerState,
   type Vec3Tuple,
   type WorldId,
 } from '@bastion/shared';
 
 const VALID_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const VALID_WORLD_SET = new Set<string>(WORLD_IDS);
 
 function generateRoomCode(): string {
   const bytes = crypto.randomBytes(6);
@@ -29,19 +39,69 @@ function sanitizeRoomCallsign(raw: unknown): string {
   return clean.length >= 2 ? clean : 'OPERATIVE';
 }
 
-function clampCoord(val: unknown, min: number, max: number): number {
+function sanitizeWorldId(raw: unknown): WorldId {
+  if (typeof raw === 'string' && VALID_WORLD_SET.has(raw) && raw !== 'target_range') {
+    return raw as WorldId;
+  }
+  return 'bastion_courtyard';
+}
+
+function clampCoord(val: unknown, min: number, max: number, fallback = 0): number {
   const n = Number(val);
-  if (!Number.isFinite(n)) return 0;
+  if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
 }
 
+function dist3(a: Vec3Tuple, b: Vec3Tuple): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+export interface PvpHitInput {
+  weaponId?: unknown;
+  weaponName?: unknown;
+  distance?: unknown;
+  pelletHits?: unknown;
+  isHeadshot?: unknown;
+  nowMs?: number;
+}
+
+export type PvpHitResult =
+  | {
+      ok: true;
+      roomCode: string;
+      attackerId: string;
+      attackerCallsign: string;
+      attackerPosition: Vec3Tuple;
+      targetId: string;
+      targetCallsign: string;
+      damage: number;
+      remainingHp: number;
+      remainingArmor: number;
+      killed: boolean;
+      respawnPosition: Vec3Tuple | null;
+      respawnYaw: number | null;
+      matchEnded: boolean;
+      winnerId: string | null;
+      winnerCallsign: string | null;
+      standings: PvpStandingsEntry[];
+      isHeadshot: boolean;
+      weaponName: string;
+      room: MultiplayerRoomSnapshot;
+    }
+  | { ok: false; error: string };
+
 /**
  * Server-authoritative multiplayer room manager for real-time WebSocket Co-Op & PvP matches.
- * Enforces room isolation, bounded coordinates, idempotent join/leave, and authoritative PvP damage/kills.
+ * Enforces room isolation, bounded coordinates, idempotent join/leave, clean room switching,
+ * operator HP/armor pools, and server-authoritative PvP weapon damage, respawns, and win conditions.
  */
 export class MultiplayerRoomManager {
   private readonly rooms = new Map<string, MultiplayerRoomSnapshot>();
   private readonly playerToRoom = new Map<string, string>();
+  private readonly lastAttackAt = new Map<string, number>();
 
   public getRoomCount(): number {
     return this.rooms.size;
@@ -73,25 +133,39 @@ export class MultiplayerRoomManager {
     worldId: WorldId = 'bastion_courtyard',
     operatorId = 'vanguard',
     weaponId = 'm41_carbine',
-  ): { ok: true; room: MultiplayerRoomSnapshot } {
-    this.leaveRoom(playerId);
+  ): {
+    ok: true;
+    room: MultiplayerRoomSnapshot;
+    leftPrevious: { roomCode: string; room: MultiplayerRoomSnapshot | null } | null;
+  } {
+    const leftPrevious = this.leaveRoom(playerId);
 
     let code = generateRoomCode();
     while (this.rooms.has(code)) {
       code = generateRoomCode();
     }
 
+    const safeMode: MultiplayerMode = mode === 'pvp' ? 'pvp' : 'coop';
+    const safeWorld = sanitizeWorldId(worldId);
+    const opSpec = getOperatorCombatSpec(operatorId);
+    const spawn = getMultiplayerSpawnPoint(safeMode, 0);
+
     const player: RoomPlayerState = {
       id: playerId,
       callsign: sanitizeRoomCallsign(callsign),
-      operatorId: typeof operatorId === 'string' ? operatorId.slice(0, 32) : 'vanguard',
-      weaponId: typeof weaponId === 'string' ? weaponId.slice(0, 32) : 'm41_carbine',
+      operatorId: opSpec.id,
+      weaponId: typeof weaponId === 'string' && weaponId.length > 0 ? weaponId.slice(0, 32) : 'm41_carbine',
       ready: true,
       alive: true,
-      hp: 100,
-      position: { x: 0, y: 0, z: 34 },
-      yaw: 0,
+      hp: opSpec.maxHealth,
+      maxHp: opSpec.maxHealth,
+      armor: opSpec.maxArmor,
+      maxArmor: opSpec.maxArmor,
+      position: spawn.position,
+      yaw: spawn.yaw,
       pitch: 0,
+      crouching: false,
+      downed: false,
       kills: 0,
       deaths: 0,
       joinedAt: Date.now(),
@@ -100,16 +174,20 @@ export class MultiplayerRoomManager {
     const room: MultiplayerRoomSnapshot = {
       code,
       hostId: playerId,
-      mode: mode === 'pvp' ? 'pvp' : 'coop',
-      worldId,
+      mode: safeMode,
+      worldId: safeWorld,
       started: false,
+      matchVersion: 0,
+      targetPvpKills: PVP_TARGET_KILLS,
+      winnerId: null,
+      winnerCallsign: null,
       players: [player],
       createdAt: Date.now(),
     };
 
     this.rooms.set(code, room);
     this.playerToRoom.set(playerId, code);
-    return { ok: true, room: this.cloneRoom(room) };
+    return { ok: true, room: this.cloneRoom(room), leftPrevious };
   }
 
   public joinRoom(
@@ -118,7 +196,14 @@ export class MultiplayerRoomManager {
     callsign: unknown,
     operatorId = 'vanguard',
     weaponId = 'm41_carbine',
-  ): { ok: true; room: MultiplayerRoomSnapshot } | { ok: false; error: string } {
+  ):
+    | {
+        ok: true;
+        room: MultiplayerRoomSnapshot;
+        leftPrevious: { roomCode: string; room: MultiplayerRoomSnapshot | null } | null;
+        alreadyStarted: boolean;
+      }
+    | { ok: false; error: string } {
     if (typeof rawCode !== 'string') {
       return { ok: false, error: 'Invalid room code.' };
     }
@@ -128,30 +213,52 @@ export class MultiplayerRoomManager {
       return { ok: false, error: `Room "${code}" not found.` };
     }
 
+    const opSpec = getOperatorCombatSpec(operatorId);
+    const cleanWeapon =
+      typeof weaponId === 'string' && weaponId.length > 0 ? weaponId.slice(0, 32) : 'm41_carbine';
+
     const existing = room.players.find((p) => p.id === playerId);
     if (existing) {
       existing.callsign = sanitizeRoomCallsign(callsign);
-      return { ok: true, room: this.cloneRoom(room) };
+      existing.operatorId = opSpec.id;
+      existing.weaponId = cleanWeapon;
+      if (!room.started) {
+        existing.maxHp = opSpec.maxHealth;
+        existing.hp = opSpec.maxHealth;
+        existing.maxArmor = opSpec.maxArmor;
+        existing.armor = opSpec.maxArmor;
+      }
+      return {
+        ok: true,
+        room: this.cloneRoom(room),
+        leftPrevious: null,
+        alreadyStarted: room.started,
+      };
     }
 
     if (room.players.length >= MAX_PLAYERS_PER_ROOM) {
       return { ok: false, error: `Room is full (${MAX_PLAYERS_PER_ROOM}/${MAX_PLAYERS_PER_ROOM}).` };
     }
 
-    this.leaveRoom(playerId);
+    const leftPrevious = this.leaveRoom(playerId);
+    const spawn = getMultiplayerSpawnPoint(room.mode, room.players.length);
 
-    const spawnOffset = room.players.length * 2.5 - 3;
     const player: RoomPlayerState = {
       id: playerId,
       callsign: sanitizeRoomCallsign(callsign),
-      operatorId: typeof operatorId === 'string' ? operatorId.slice(0, 32) : 'vanguard',
-      weaponId: typeof weaponId === 'string' ? weaponId.slice(0, 32) : 'm41_carbine',
+      operatorId: opSpec.id,
+      weaponId: cleanWeapon,
       ready: false,
       alive: true,
-      hp: 100,
-      position: { x: spawnOffset, y: 0, z: room.mode === 'pvp' ? -28 : 34 },
-      yaw: room.mode === 'pvp' ? Math.PI : 0,
+      hp: opSpec.maxHealth,
+      maxHp: opSpec.maxHealth,
+      armor: opSpec.maxArmor,
+      maxArmor: opSpec.maxArmor,
+      position: spawn.position,
+      yaw: spawn.yaw,
       pitch: 0,
+      crouching: false,
+      downed: false,
       kills: 0,
       deaths: 0,
       joinedAt: Date.now(),
@@ -159,13 +266,19 @@ export class MultiplayerRoomManager {
 
     room.players.push(player);
     this.playerToRoom.set(playerId, code);
-    return { ok: true, room: this.cloneRoom(room) };
+    return {
+      ok: true,
+      room: this.cloneRoom(room),
+      leftPrevious,
+      alreadyStarted: room.started,
+    };
   }
 
   public leaveRoom(
     playerId: string,
   ): { roomCode: string; room: MultiplayerRoomSnapshot | null } | null {
     const code = this.playerToRoom.get(playerId);
+    this.clearPlayerAttackTimestamps(playerId);
     if (!code) return null;
     this.playerToRoom.delete(playerId);
 
@@ -204,12 +317,48 @@ export class MultiplayerRoomManager {
     if (room.hostId !== playerId) {
       return { ok: false, error: 'Only the room host can launch the match.' };
     }
+
     room.started = true;
-    for (const p of room.players) {
-      p.hp = 100;
+    room.matchVersion += 1;
+    room.winnerId = null;
+    room.winnerCallsign = null;
+
+    for (let i = 0; i < room.players.length; i++) {
+      const p = room.players[i];
+      const spawn = getMultiplayerSpawnPoint(room.mode, i);
+      const opSpec = getOperatorCombatSpec(p.operatorId);
+      p.maxHp = opSpec.maxHealth;
+      p.hp = opSpec.maxHealth;
+      p.maxArmor = opSpec.maxArmor;
+      p.armor = opSpec.maxArmor;
       p.alive = true;
+      p.downed = false;
+      p.crouching = false;
+      p.kills = 0;
+      p.deaths = 0;
+      p.position = spawn.position;
+      p.yaw = spawn.yaw;
+      p.pitch = 0;
+      this.clearPlayerAttackTimestamps(p.id);
     }
+
     return { ok: true, room: this.cloneRoom(room) };
+  }
+
+  public endCoopMatch(
+    playerId: string,
+  ): { ok: true; roomCode: string; room: MultiplayerRoomSnapshot } | { ok: false; error: string } {
+    const code = this.playerToRoom.get(playerId);
+    if (!code) return { ok: false, error: 'Not in a room.' };
+    const room = this.rooms.get(code);
+    if (!room || room.mode !== 'coop') {
+      return { ok: false, error: 'Not in a Co-op room.' };
+    }
+    if (room.hostId !== playerId) {
+      return { ok: false, error: 'Only the host can conclude the Co-op match.' };
+    }
+    room.started = false;
+    return { ok: true, roomCode: code, room: this.cloneRoom(room) };
   }
 
   public updatePlayerState(
@@ -221,6 +370,9 @@ export class MultiplayerRoomManager {
       weaponId?: unknown;
       operatorId?: unknown;
       hp?: unknown;
+      armor?: unknown;
+      crouching?: unknown;
+      downed?: unknown;
     },
   ): { roomCode: string; state: RoomPlayerState } | null {
     const code = this.playerToRoom.get(playerId);
@@ -232,59 +384,60 @@ export class MultiplayerRoomManager {
 
     if (payload.position) {
       p.position = {
-        x: clampCoord(payload.position.x, -48, 48),
-        y: clampCoord(payload.position.y, -2, 30),
-        z: clampCoord(payload.position.z, -48, 48),
+        x: clampCoord(payload.position.x, -48, 48, p.position.x),
+        y: clampCoord(payload.position.y, -2, 30, p.position.y),
+        z: clampCoord(payload.position.z, -48, 48, p.position.z),
       };
     }
     if (payload.yaw !== undefined) {
-      p.yaw = clampCoord(payload.yaw, -100, 100);
+      p.yaw = clampCoord(payload.yaw, -1000, 1000, p.yaw);
     }
     if (payload.pitch !== undefined) {
-      p.pitch = clampCoord(payload.pitch, -1.6, 1.6);
+      p.pitch = clampCoord(payload.pitch, -1.6, 1.6, p.pitch);
     }
     if (typeof payload.weaponId === 'string' && payload.weaponId.length > 0) {
       p.weaponId = payload.weaponId.slice(0, 32);
     }
     if (typeof payload.operatorId === 'string' && payload.operatorId.length > 0) {
-      p.operatorId = payload.operatorId.slice(0, 32);
+      const opSpec = getOperatorCombatSpec(payload.operatorId);
+      p.operatorId = opSpec.id;
+      if (!room.started) {
+        p.maxHp = opSpec.maxHealth;
+        p.hp = opSpec.maxHealth;
+        p.maxArmor = opSpec.maxArmor;
+        p.armor = opSpec.maxArmor;
+      }
     }
-    if (room.mode === 'coop' && payload.hp !== undefined) {
-      p.hp = clampCoord(payload.hp, 0, 200);
-      p.alive = p.hp > 0;
+    if (payload.crouching !== undefined) {
+      p.crouching = Boolean(payload.crouching);
+    }
+    if (room.mode === 'coop') {
+      if (payload.hp !== undefined) {
+        p.hp = clampCoord(payload.hp, 0, Math.max(200, p.maxHp), p.hp);
+        p.alive = p.hp > 0;
+      }
+      if (payload.armor !== undefined) {
+        p.armor = clampCoord(payload.armor, 0, Math.max(200, p.maxArmor), p.armor);
+      }
+      if (payload.downed !== undefined) {
+        p.downed = Boolean(payload.downed) && p.alive;
+      }
     }
 
     return { roomCode: code, state: { ...p, position: { ...p.position } } };
   }
 
-  public applyPvpHit(
-    attackerId: string,
-    targetId: string,
-    rawDamage: unknown,
-    isHeadshot: boolean,
-    weaponName: unknown,
-  ):
-    | {
-        ok: true;
-        roomCode: string;
-        attackerCallsign: string;
-        targetId: string;
-        targetCallsign: string;
-        damage: number;
-        remainingHp: number;
-        killed: boolean;
-        isHeadshot: boolean;
-        weaponName: string;
-        room: MultiplayerRoomSnapshot;
-      }
-    | { ok: false; error: string } {
+  public applyPvpHit(attackerId: string, targetId: string, input: PvpHitInput): PvpHitResult {
     const code = this.playerToRoom.get(attackerId);
     if (!code || this.playerToRoom.get(targetId) !== code || attackerId === targetId) {
       return { ok: false, error: 'Invalid PvP target.' };
     }
     const room = this.rooms.get(code);
     if (!room || room.mode !== 'pvp') {
-      return { ok: false, error: 'PvP damage is only active in PvP Duel rooms.' };
+      return { ok: false, error: 'PvP damage is only active in PvP Skirmish rooms.' };
+    }
+    if (!room.started || room.winnerId) {
+      return { ok: false, error: 'PvP match is not currently active.' };
     }
 
     const attacker = room.players.find((p) => p.id === attackerId);
@@ -292,31 +445,171 @@ export class MultiplayerRoomManager {
     if (!attacker || !target) {
       return { ok: false, error: 'Player not found.' };
     }
+    if (!attacker.alive || !target.alive) {
+      return { ok: false, error: 'Target or attacker is not alive.' };
+    }
 
-    const damage = Math.round(clampCoord(rawDamage, 1, 150));
-    target.hp = Math.max(0, target.hp - damage);
+    const weaponKey =
+      typeof input.weaponId === 'string' && input.weaponId.length > 0
+        ? input.weaponId
+        : attacker.weaponId;
+    const spec = getWeaponCombatSpec(weaponKey);
+
+    const nowMs = input.nowMs ?? Date.now();
+    const rateKey = `${attackerId}:${spec.id}`;
+    const minIntervalMs = spec.isExplosive
+      ? 120
+      : Math.max(30, Math.floor((60_000 / Math.max(30, spec.rpm)) * 0.65));
+    const prevAt = this.lastAttackAt.get(rateKey) ?? 0;
+    if (nowMs - prevAt < minIntervalMs) {
+      return { ok: false, error: 'Fire rate exceeded.' };
+    }
+
+    const actualDist = dist3(attacker.position, target.position);
+    if (spec.isMelee && actualDist > spec.falloffEnd + 5.5) {
+      return { ok: false, error: 'Melee target out of range.' };
+    }
+    if (!spec.isMelee && !spec.isExplosive && actualDist > spec.falloffEnd + 75) {
+      return { ok: false, error: 'Target out of weapon range.' };
+    }
+
+    const rawInputDist =
+      typeof input.distance === 'number' && Number.isFinite(input.distance)
+        ? Math.max(0, input.distance)
+        : actualDist;
+
+    let totalDamage: number;
+    const isHeadshot = Boolean(input.isHeadshot) && !spec.isExplosive;
+
+    if (spec.isExplosive && spec.id !== 'hydra_homing') {
+      const blastDist = clampCoord(rawInputDist, 0, spec.falloffStart, 0);
+      const falloff = Math.max(
+        0.35,
+        Math.min(1.0, 1 - (blastDist / Math.max(1, spec.falloffStart)) * 0.65),
+      );
+      totalDamage = Math.max(1, Math.round(spec.damage * falloff));
+    } else {
+      const effectiveDist = clampCoord(
+        rawInputDist,
+        Math.max(0, actualDist - 12),
+        actualDist + 12,
+        actualDist,
+      );
+      const pellets = Math.max(
+        1,
+        Math.min(spec.pellets, Math.floor(Number(input.pelletHits ?? 1) || 1)),
+      );
+      const opSpec = getOperatorCombatSpec(attacker.operatorId);
+      const perPellet = calculateDamage(
+        spec.damage,
+        isHeadshot,
+        effectiveDist,
+        spec.headshotMult * opSpec.headshotBonusMult,
+        spec.falloffStart,
+        spec.falloffEnd,
+      );
+      totalDamage = Math.min(350, perPellet * pellets);
+    }
+
+    this.lastAttackAt.set(rateKey, nowMs);
+
+    const dmgRes = applyArmorAndHealthDamage(target.hp, target.armor, totalDamage);
+    target.hp = dmgRes.health;
+    target.armor = dmgRes.armor;
+
     let killed = false;
-    if (target.hp <= 0) {
+    let respawnPosition: Vec3Tuple | null = null;
+    let respawnYaw: number | null = null;
+    let matchEnded = false;
+
+    if (dmgRes.defeated) {
       killed = true;
       attacker.kills += 1;
       target.deaths += 1;
-      target.hp = 100;
+
+      const respawn = this.pickFarthestPvpSpawn(room, target.id);
+      target.hp = target.maxHp;
+      target.armor = target.maxArmor;
       target.alive = true;
+      target.position = { ...respawn.position };
+      target.yaw = respawn.yaw;
+      respawnPosition = { ...respawn.position };
+      respawnYaw = respawn.yaw;
+
+      if (attacker.kills >= room.targetPvpKills) {
+        room.winnerId = attacker.id;
+        room.winnerCallsign = attacker.callsign;
+        room.started = false;
+        matchEnded = true;
+      }
     }
+
+    const standings: PvpStandingsEntry[] = [...room.players]
+      .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+      .map((pl) => ({
+        playerId: pl.id,
+        callsign: pl.callsign,
+        kills: pl.kills,
+        deaths: pl.deaths,
+      }));
 
     return {
       ok: true,
       roomCode: code,
+      attackerId: attacker.id,
       attackerCallsign: attacker.callsign,
+      attackerPosition: { ...attacker.position },
       targetId: target.id,
       targetCallsign: target.callsign,
-      damage,
+      damage: totalDamage,
       remainingHp: target.hp,
+      remainingArmor: target.armor,
       killed,
-      isHeadshot: Boolean(isHeadshot),
-      weaponName: typeof weaponName === 'string' ? weaponName.slice(0, 32) : 'Rifle',
+      respawnPosition,
+      respawnYaw,
+      matchEnded,
+      winnerId: room.winnerId,
+      winnerCallsign: room.winnerCallsign,
+      standings,
+      isHeadshot,
+      weaponName: spec.name,
       room: this.cloneRoom(room),
     };
+  }
+
+  private pickFarthestPvpSpawn(
+    room: MultiplayerRoomSnapshot,
+    targetId: string,
+  ): { position: Vec3Tuple; yaw: number } {
+    const slots = getAllPvpSpawnSlots();
+    const others = room.players.filter((p) => p.id !== targetId && p.alive);
+    if (others.length === 0) {
+      return getMultiplayerSpawnPoint('pvp', 0);
+    }
+
+    let bestSlot = slots[0];
+    let bestMinDist = -1;
+    for (const slot of slots) {
+      let minDist = Infinity;
+      for (const other of others) {
+        const d = dist3(slot.position, other.position);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist;
+        bestSlot = slot;
+      }
+    }
+    return { position: { ...bestSlot.position }, yaw: bestSlot.yaw };
+  }
+
+  private clearPlayerAttackTimestamps(playerId: string): void {
+    const prefix = `${playerId}:`;
+    for (const k of this.lastAttackAt.keys()) {
+      if (k.startsWith(prefix)) {
+        this.lastAttackAt.delete(k);
+      }
+    }
   }
 
   private cloneRoom(room: MultiplayerRoomSnapshot): MultiplayerRoomSnapshot {

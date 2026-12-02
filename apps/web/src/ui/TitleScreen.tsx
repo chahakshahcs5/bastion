@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { GAME_MODES } from '../data/GameModes';
 import { computeMutatorMultiplier } from '../data/PerksAndMutators';
+import { MAX_PLAYERS_PER_ROOM } from '@bastion/shared';
 import { LEVEL_TIERS, WEATHER_CATALOG, WORLDS_CATALOG } from '../data/WorldsCatalog';
+import type { LiveRoomState } from '../multiplayer/MultiplayerClient';
 import { getRankInfo } from '../storage/LocalCareerDB';
 import type { GameModeId, MutatorId, WeatherType, WorldId } from '../types/game';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -29,6 +31,7 @@ interface TitleScreenProps {
   prestigeLevel: number;
   callsign: string;
   serverCallsign: string | null;
+  mpLobbyRoom?: LiveRoomState | null;
   worldId: WorldId;
   modeId: GameModeId;
   levelNumber: number;
@@ -50,6 +53,7 @@ interface TitleScreenProps {
   onOpenMissionSetup: () => void;
   onOpenArenaForge: () => void;
   onOpenMultiplayer: () => void;
+  onLeaveMultiplayer?: () => void;
   onOpenStore: () => void;
   onOpenCareer: () => void;
   onOpenSettings: () => void;
@@ -62,6 +66,7 @@ export function TitleScreen({
   prestigeLevel,
   callsign,
   serverCallsign,
+  mpLobbyRoom,
   worldId,
   modeId,
   levelNumber,
@@ -83,6 +88,7 @@ export function TitleScreen({
   onOpenMissionSetup,
   onOpenArenaForge,
   onOpenMultiplayer,
+  onLeaveMultiplayer,
   onOpenStore,
   onOpenCareer,
   onOpenSettings,
@@ -304,6 +310,32 @@ export function TitleScreen({
 
         {/* Clean Action Stack */}
         <div className={isCompactHeight ? 'space-y-1.5' : 'space-y-2.5'}>
+          {mpLobbyRoom && (
+            <div className="px-3 py-2 bg-sky-950/90 border border-sky-400/70 flex items-center justify-between gap-2 font-mono text-[11px]">
+              <div className="truncate text-sky-200">
+                LOBBY <span className="text-amber-300 font-bold">{mpLobbyRoom.code}</span> ·{' '}
+                {mpLobbyRoom.mode.toUpperCase()} · {mpLobbyRoom.players.length}/{MAX_PLAYERS_PER_ROOM}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onOpenMultiplayer}
+                  className="px-2 py-1 bg-sky-500 hover:bg-sky-400 text-zinc-950 font-bold uppercase text-[10px] cursor-pointer"
+                >
+                  Open Lobby
+                </button>
+                {onLeaveMultiplayer && (
+                  <button
+                    type="button"
+                    onClick={onLeaveMultiplayer}
+                    className="px-2 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 uppercase text-[10px] cursor-pointer"
+                  >
+                    Leave
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               type="button"

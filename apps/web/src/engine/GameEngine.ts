@@ -4,11 +4,17 @@ import { AudioEngine } from '../audio/AudioEngine';
 import type { GauntletCardId } from '../data/OperatorAbilities';
 import { hasPerk, sanitizeMutators } from '../data/PerksAndMutators';
 import { getPlayerModelById } from '../data/PlayerModels';
+import { getWeaponById } from '../data/WeaponsCatalog';
 import { getWorldById } from '../data/WorldsCatalog';
 import { BossManager } from '../enemy/BossManager';
 import { EnemyManager } from '../enemy/EnemyManager';
 import { InputManager } from '../input/InputManager';
-import { MultiplayerClient, type LiveRoomState } from '../multiplayer/MultiplayerClient';
+import {
+  MultiplayerClient,
+  type CoopEventPayload,
+  type CoopWorldSyncState,
+  type LiveRoomState,
+} from '../multiplayer/MultiplayerClient';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { PlayerAvatar } from '../player/PlayerAvatar';
 import { PlayerController } from '../player/PlayerController';
@@ -37,6 +43,7 @@ import type {
 import { loadProgression, saveProgression } from '../utils/EconomySystem';
 import { createAbilityRuntime, stepAbilityRuntime } from '../utils/GameplayFeaturesLogic';
 import { loadKeybinds, resetKeybinds, saveKeybinds } from '../utils/KeybindStore';
+import { dist3D } from '../utils/MathUtils';
 import { FINAL_KILLCAM_TIMESCALE, stepFinalKillcam } from '../utils/NextWaveLogic';
 import { VfxManager } from '../vfx/VfxManager';
 import { GadgetManager } from '../weapon/GadgetManager';
@@ -355,8 +362,8 @@ export class GameEngine {
         handleEnemyKilled(this.ctx, res, isHeadshot, weaponName, fromGadget, weaponIdForMastery),
       handleBossDamageResult: (killed, enteredPhase2, sourceName, shatteredPlateLabel = null) =>
         handleBossDamageResult(this.ctx, killed, enteredPhase2, sourceName, shatteredPlateLabel),
-      applyRadialExplosion: (center, radius, maxDamage, sourceName) =>
-        applyRadialExplosion(this.ctx, center, radius, maxDamage, sourceName),
+      applyRadialExplosion: (center, radius, maxDamage, sourceName, weaponIdForPvp) =>
+        applyRadialExplosion(this.ctx, center, radius, maxDamage, sourceName, weaponIdForPvp),
       damageExplosiveBarrel: (barrelId, damage) => damageExplosiveBarrel(this.ctx, barrelId, damage),
       fireHeavyMountedShot: (origin, dir, damage, explosiveCannon) =>
         fireHeavyMountedShot(this.ctx, origin, dir, damage, explosiveCannon),
@@ -492,14 +499,39 @@ export class GameEngine {
   private setupMultiplayerBindings(): void {
     this.mpUnsubscribe = this.mpClient.subscribe({
       onRoomState: (room) => {
-        if (this.state.activeMpRoom) {
-          this.state.activeMpRoom = room;
-          if (room) {
-            this.remotePlayers.syncFromRoom(room, this.mpClient.playerId);
-          } else {
-            this.remotePlayers.clear();
+        if (!this.state.activeMpRoom) return;
+        this.state.activeMpRoom = room;
+        if (room) {
+          this.remotePlayers.syncFromRoom(room, this.mpClient.playerId);
+          if (this.state.gameState === 'playing') {
+            this.emitHud();
+          }
+        } else {
+          this.remotePlayers.clear();
+          if (this.state.gameState === 'playing' || this.state.gameState === 'paused') {
+            this.returnToTitle();
+            this.showPickupNotice('MULTIPLAYER ROOM CLOSED');
           }
         }
+      },
+      onMatchStarted: (room) => {
+        if (
+          this.state.activeMpRoom?.code === room.code ||
+          room.players.some((p) => p.id === this.mpClient.playerId)
+        ) {
+          this.launchMultiplayerMatch(room, false);
+        }
+      },
+      onSessionExpired: () => {
+        const wasInMatch =
+          Boolean(this.state.activeMpRoom) &&
+          (this.state.gameState === 'playing' || this.state.gameState === 'paused');
+        this.state.activeMpRoom = null;
+        this.remotePlayers.clear();
+        if (wasInMatch) {
+          this.returnToTitle();
+        }
+        this.showPickupNotice('MULTIPLAYER SESSION EXPIRED');
       },
       onRemotePlayerState: (st) => {
         this.remotePlayers.upsert(
@@ -509,36 +541,281 @@ export class GameEngine {
         );
       },
       onRemotePlayerFired: (payload) => {
+        this.remotePlayers.markPlayerFired(payload.playerId);
         if (payload.origin && payload.dir) {
-          const end: Vec3Tuple = {
-            x: payload.origin.x + payload.dir.x * 38,
-            y: payload.origin.y + payload.dir.y * 38,
-            z: payload.origin.z + payload.dir.z * 38,
-          };
-          this.vfx.spawnRailTrail(payload.origin, end, 0x38bdf8, 0.025);
+          const end: Vec3Tuple = payload.endPoint
+            ? payload.endPoint
+            : {
+                x: payload.origin.x + payload.dir.x * 42,
+                y: payload.origin.y + payload.dir.y * 42,
+                z: payload.origin.z + payload.dir.z * 42,
+              };
+          const tracerColor = payload.weaponId
+            ? getWeaponById(payload.weaponId).visual.accentColor
+            : 0x38bdf8;
+          this.vfx.spawnRailTrail(payload.origin, end, tracerColor, 0.025);
+          const shotDist = dist3D(this.player.position, payload.origin);
+          if (shotDist <= 70) {
+            this.audio.playEnemyShot(shotDist);
+          }
         }
       },
       onRemotePlayerPing: (payload) => {
         this.nextWave.addPing(payload.position, payload.kind, payload.label, payload.sender);
-        if (payload.kind === 'hostile') {
+        if (payload.kind === 'hostile' && !this.state.activeMpRoom) {
           this.squadAllies.setPriorityTarget(payload.position);
         }
         this.showPickupNotice(`${payload.sender} PINGED: ${payload.label}`);
       },
       onPvpHit: (payload) => {
-        if (payload.targetId === this.mpClient.playerId && this.state.gameState === 'playing') {
-          this.player.takeDamage(payload.damage, this.player.position, this.audio);
-          this.showPickupNotice(
-            payload.killed
-              ? `ELIMINATED BY ${payload.attackerCallsign.toUpperCase()} (${payload.weaponName})`
-              : `HIT BY ${payload.attackerCallsign.toUpperCase()} (-${payload.damage} HP)`,
-          );
-        } else if (payload.killed) {
-          this.state.killFeedText = `${payload.attackerCallsign} eliminated ${payload.targetCallsign} · ${payload.weaponName}`;
-          this.state.killFeedTimer = 3.2;
+        this.handlePvpHitMessage(payload);
+      },
+      onMatchEnded: (payload) => {
+        if (!this.state.activeMpRoom || this.state.activeMpRoom.code !== payload.room.code) return;
+        this.state.activeMpRoom = payload.room;
+        this.state.mpEndStandings = payload.standings;
+        if (this.state.gameState === 'playing' || this.state.gameState === 'paused') {
+          const won = payload.winnerId === this.mpClient.playerId ? 'victory' : 'defeat';
+          finishMatch(this.ctx, won);
+        }
+      },
+      onCoopState: (sync) => {
+        this.handleCoopStateSync(sync);
+      },
+      onCoopEvent: (payload) => {
+        this.handleCoopEventMessage(payload);
+      },
+      onCoopMatchEnded: (payload) => {
+        if (!this.state.activeMpRoom || this.state.activeMpRoom.code !== payload.room.code) return;
+        this.state.activeMpRoom = payload.room;
+        if (this.state.gameState === 'playing' || this.state.gameState === 'paused') {
+          finishMatch(this.ctx, payload.outcome);
         }
       },
     });
+  }
+
+  private handlePvpHitMessage(payload: {
+    attackerId: string;
+    attackerCallsign: string;
+    attackerPosition?: Vec3Tuple;
+    targetId: string;
+    targetCallsign: string;
+    damage: number;
+    remainingHp: number;
+    remainingArmor: number;
+    killed: boolean;
+    respawnPosition?: Vec3Tuple | null;
+    respawnYaw?: number | null;
+    isHeadshot: boolean;
+    weaponName: string;
+  }): void {
+    const localId = this.mpClient.playerId;
+    if (payload.targetId === localId && this.state.gameState === 'playing') {
+      const attackerPos =
+        payload.attackerPosition ??
+        this.remotePlayers.getPlayerPosition(payload.attackerId) ??
+        this.player.position;
+      this.player.syncAuthoritativeHit(
+        payload.remainingHp,
+        payload.remainingArmor,
+        payload.damage,
+        attackerPos,
+        this.audio,
+      );
+      if (payload.killed) {
+        this.state.streak = 0;
+        this.state.isDowned = false;
+        this.player.isDowned = false;
+        this.scorestreaks.onPlayerDownedOrResetStreak();
+        if (payload.respawnPosition) {
+          const op = getPlayerModelById(this.progression.equippedOperatorId);
+          const respawnPos: Vec3Tuple = {
+            x: payload.respawnPosition.x,
+            y: this.physics.sampleGroundHeight(
+              payload.respawnPosition.x,
+              payload.respawnPosition.z,
+              payload.respawnPosition.y,
+            ),
+            z: payload.respawnPosition.z,
+          };
+          this.player.setOperator(op, true);
+          this.player.setExternalPosition(respawnPos, this.physics);
+          if (typeof payload.respawnYaw === 'number') this.player.yaw = payload.respawnYaw;
+          this.player.pitch = 0;
+          this.weapon.refillActiveMagInstant();
+        }
+        this.showPickupNotice(
+          `ELIMINATED BY ${payload.attackerCallsign.toUpperCase()} (${payload.weaponName})`,
+        );
+      } else {
+        this.showPickupNotice(
+          `HIT BY ${payload.attackerCallsign.toUpperCase()} (-${payload.damage} DMG)`,
+        );
+      }
+    } else if (payload.attackerId === localId && payload.killed && this.state.gameState === 'playing') {
+      this.state.kills++;
+      this.state.streak++;
+      this.state.maxStreakRun = Math.max(this.state.maxStreakRun, this.state.streak);
+      if (payload.isHeadshot) this.state.headshots++;
+      this.state.score += payload.isHeadshot ? 150 : 100;
+      this.awardCredits(payload.isHeadshot ? 120 : 85);
+      this.weapon.triggerHitMarker('kill');
+      this.audio.playKillConfirm();
+      this.emitHud();
+    }
+
+    if (payload.killed) {
+      this.state.killFeedText = `${payload.attackerCallsign} eliminated ${payload.targetCallsign} · ${payload.weaponName}${payload.isHeadshot ? ' [HS]' : ''}`;
+      this.state.killFeedTimer = 3.2;
+    }
+  }
+
+  private handleCoopStateSync(sync: CoopWorldSyncState): void {
+    const room = this.state.activeMpRoom;
+    if (!room || room.mode !== 'coop' || room.hostId === this.mpClient.playerId) return;
+    if (this.state.gameState !== 'playing') return;
+
+    if (sync.wave > this.state.wave) {
+      this.audio.playWaveClear();
+      this.showPickupNotice(`WAVE ${sync.wave} INBOUND`);
+      if (this.player.health <= 0 || this.state.isDowned) {
+        completePlayerRevive(
+          this.ctx,
+          'WAVE CLEARED — SQUAD REDEPLOYED!',
+          Math.round(this.player.maxHealth * 0.6),
+          Math.round(this.player.maxArmor * 0.5),
+        );
+      }
+    }
+    this.state.wave = sync.wave;
+    this.state.waveIntermissionTimer = sync.waveIntermissionSec;
+    this.enemies.applySyncSnapshot(sync.enemies);
+    this.boss.applySyncSnapshot(sync.boss, this.audio, this.vfx);
+    this.pickups.applyUnavailableIds(sync.unavailablePickupIds);
+    this.destructibles.applyBrokenIds(sync.brokenDestructibleIds, this.physics);
+
+    const explodedSet = new Set(sync.explodedBarrelIds);
+    for (const b of this.builtWorld.explosiveBarrels) {
+      const shouldBeExploded = explodedSet.has(b.id);
+      if (shouldBeExploded && !b.exploded) {
+        b.exploded = true;
+        b.respawnTimer = 26;
+        b.meshGroup.visible = false;
+        this.physics.removeBoxCollider(`barrel_${b.id}`);
+        this.audio.playExplosion();
+        this.vfx.spawnExplosion(b.position, 7.5);
+      } else if (!shouldBeExploded && b.exploded) {
+        b.exploded = false;
+        b.hp = b.maxHp;
+        b.meshGroup.visible = true;
+        this.physics.addBoxCollider({
+          id: `barrel_${b.id}`,
+          center: { x: b.position.x, y: b.position.y + 0.56, z: b.position.z },
+          halfExtents: { x: 0.42, y: 0.56, z: 0.42 },
+          tag: 'cover',
+        });
+      }
+    }
+  }
+
+  private handleCoopEventMessage(payload: {
+    senderId: string;
+    senderCallsign: string;
+    event: CoopEventPayload;
+  }): void {
+    const room = this.state.activeMpRoom;
+    if (!room || room.mode !== 'coop' || this.state.gameState !== 'playing') return;
+
+    const ev = payload.event;
+    const localId = this.mpClient.playerId;
+
+    if (ev.kind === 'player_damage' && ev.targetId === localId) {
+      if (!this.state.isDowned && this.player.health > 0) {
+        this.player.takeDamage(ev.damage, ev.attackerPos, this.audio);
+      }
+      return;
+    }
+
+    if (ev.kind === 'revive_player' && ev.targetId === localId) {
+      if (this.state.isDowned || this.player.health <= 0) {
+        completePlayerRevive(
+          this.ctx,
+          `${payload.senderCallsign.toUpperCase()} REVIVED YOU!`,
+          Math.round(this.player.maxHealth * 0.7),
+          Math.round(this.player.maxArmor * 0.4),
+        );
+      }
+      return;
+    }
+
+    if (ev.kind === 'kill_credit' && ev.killerId === localId) {
+      handleEnemyKilled(
+        this.ctx,
+        {
+          enemyId: '',
+          killed: true,
+          label: ev.victimLabel,
+          archetype: 'trooper',
+          bountyCredits: ev.bountyCredits,
+          scoreValue: ev.scoreValue,
+          position: ev.position,
+        },
+        ev.isHeadshot,
+        ev.weaponName,
+        false,
+      );
+      return;
+    }
+
+    if (room.hostId !== localId) return;
+
+    switch (ev.kind) {
+      case 'enemy_hit': {
+        const dmgRes = this.enemies.damageEnemy(
+          ev.enemyId,
+          ev.damage,
+          this.player.position,
+          ev.impulseDir,
+          5.4,
+        );
+        if (dmgRes.killed) {
+          this.mpClient.sendCoopEvent({
+            kind: 'kill_credit',
+            killerId: payload.senderId,
+            victimLabel: dmgRes.label,
+            weaponName: ev.weaponName,
+            isHeadshot: ev.isHeadshot,
+            bountyCredits: dmgRes.bountyCredits,
+            scoreValue: dmgRes.scoreValue,
+            position: dmgRes.position,
+          });
+          this.state.killFeedText = `${payload.senderCallsign} eliminated ${dmgRes.label} · ${ev.weaponName}`;
+          this.state.killFeedTimer = 2.8;
+        }
+        break;
+      }
+      case 'boss_hit': {
+        const bRes = this.boss.damageBoss(ev.damage, this.vfx, this.audio, ev.plateId);
+        handleBossDamageResult(
+          this.ctx,
+          bRes.killed,
+          bRes.enteredPhase2,
+          ev.weaponName,
+          bRes.shatteredPlateLabel,
+        );
+        break;
+      }
+      case 'destructible_hit':
+        this.destructibles.damageDestructible(ev.destructibleId, ev.damage, this.physics, this.audio);
+        break;
+      case 'barrel_hit':
+        damageExplosiveBarrel(this.ctx, ev.barrelId, ev.damage);
+        break;
+      case 'pickup_take':
+        this.pickups.tryCollectById(ev.pickupId);
+        break;
+    }
   }
 
   // =========================================================================
@@ -744,7 +1021,17 @@ export class GameEngine {
   }
 
   public launchMultiplayerMatch(room: LiveRoomState, requestLock = true): void {
+    if (
+      this.state.activeMpRoom?.code === room.code &&
+      this.state.mpMatchVersion === room.matchVersion &&
+      this.state.gameState === 'playing'
+    ) {
+      return;
+    }
     this.state.activeMpRoom = room;
+    this.state.mpMatchVersion = room.matchVersion;
+    this.state.activeMutators = [];
+    this.state.levelNumber = 1;
     if (this.state.worldId !== room.worldId) {
       this.selectWorld(room.worldId);
     }
@@ -752,6 +1039,25 @@ export class GameEngine {
     this.emitMatchConfig();
     this.remotePlayers.syncFromRoom(room, this.mpClient.playerId);
     this.startNewMatch(requestLock);
+  }
+
+  public restartMultiplayerOrSoloMatch(requestLock = true): void {
+    const room = this.state.activeMpRoom;
+    if (!room) {
+      this.startNewMatch(requestLock);
+      return;
+    }
+    if (room.hostId === this.mpClient.playerId) {
+      this.mpClient.restartMatch();
+    } else {
+      this.showPickupNotice('ONLY THE ROOM HOST CAN TRIGGER A REMATCH');
+    }
+  }
+
+  public leaveMultiplayerRoom(): void {
+    this.mpClient.leaveRoom();
+    this.state.activeMpRoom = null;
+    this.remotePlayers.clear();
   }
 
   public triggerOperatorAbility(): boolean {

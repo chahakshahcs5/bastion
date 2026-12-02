@@ -4,7 +4,11 @@ import type { GauntletCardDef, GauntletCardId } from '../data/OperatorAbilities'
 import type { BossManager } from '../enemy/BossManager';
 import type { EnemyDamageResult, EnemyManager } from '../enemy/EnemyManager';
 import type { InputManager } from '../input/InputManager';
-import type { LiveRoomState, MultiplayerClient } from '../multiplayer/MultiplayerClient';
+import type {
+  LiveRoomState,
+  MultiplayerClient,
+  PvpStandingsEntry,
+} from '../multiplayer/MultiplayerClient';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { PlayerAvatar } from '../player/PlayerAvatar';
 import type { PlayerController } from '../player/PlayerController';
@@ -130,6 +134,8 @@ export interface EngineMatchState {
   pendingGauntletChoices: GauntletCardDef[];
   gauntletMods: GauntletModifiers;
   activeMpRoom: LiveRoomState | null;
+  mpMatchVersion: number;
+  mpEndStandings?: PvpStandingsEntry[];
   latestInteractionPrompt: string | null;
   rearTakedownReady: boolean;
 
@@ -217,6 +223,8 @@ export function createInitialMatchState(): EngineMatchState {
     pendingGauntletChoices: [],
     gauntletMods: computeGauntletModifiers([]),
     activeMpRoom: null,
+    mpMatchVersion: 0,
+    mpEndStandings: undefined,
     latestInteractionPrompt: null,
     rearTakedownReady: false,
 
@@ -329,6 +337,7 @@ export interface EngineContext {
     radius: number,
     maxDamage: number,
     sourceName: string,
+    weaponIdForPvp?: string,
   ) => void;
   damageExplosiveBarrel: (barrelId: string, damage: number) => void;
   fireHeavyMountedShot: (

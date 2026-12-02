@@ -160,6 +160,15 @@ export function HudTopLeftStatus({
                   : 'Eliminate Colossus'}
             </div>
           </div>
+        ) : hud.mpRoom?.mode === 'pvp' ? (
+          <div data-testid="hud-pvp-objective">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-red-400 font-bold">
+              PvP Arena · First to {hud.mpRoom.targetPvpKills}
+            </div>
+            <div className="font-display text-lg font-bold text-zinc-100 leading-tight">
+              {hud.kills} / {hud.mpRoom.targetPvpKills} Kills
+            </div>
+          </div>
         ) : (
           <div>
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
@@ -305,49 +314,119 @@ export function HudTopLeftStatus({
         )}
       </div>
 
-      {/* Compact AI Squad Telemetry & Command Button (Desktop) */}
-      {!compactHud && hud.squadAllies && hud.squadAllies.length > 0 && (
+      {/* Multiplayer Squad Telemetry / PvP Standings OR Solo AI Squad Panel (Desktop) */}
+      {!compactHud && hud.mpRoom && hud.mpRoom.players.length > 0 ? (
         <div
-          className="px-2.5 py-1.5 bg-zinc-950/90 border border-zinc-700/80 w-[264px] space-y-1.5 pointer-events-auto"
-          data-testid="hud-squad-panel"
-          data-ui-interactive="true"
+          className="px-2.5 py-1.5 bg-zinc-950/90 border border-sky-700/70 w-[264px] space-y-1.5"
+          data-testid="hud-mp-roster-panel"
         >
           <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider">
-            <span className="text-sky-400 font-bold">SQUAD FIRETEAM</span>
-            <button
-              type="button"
-              onClick={onCycleSquadOrder}
-              data-testid="hud-squad-order-btn"
-              className="px-1.5 py-0.5 bg-zinc-900 hover:bg-zinc-800 border border-sky-500/60 text-sky-300 font-bold uppercase cursor-pointer"
-            >
-              [K] {(hud.squadOrder ?? 'follow').toUpperCase()}
-            </button>
+            <span className={hud.mpRoom.mode === 'pvp' ? 'text-red-400 font-bold' : 'text-sky-400 font-bold'}>
+              {hud.mpRoom.mode === 'pvp'
+                ? `PVP STANDINGS · FT${hud.mpRoom.targetPvpKills}`
+                : 'CO-OP SQUAD'}
+            </span>
+            <span className="text-zinc-400">{hud.mpRoom.playerCount} ONLINE</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {hud.squadAllies.map((ally) => {
-              const pct = Math.max(0, Math.min(100, (ally.hp / Math.max(1, ally.maxHp)) * 100));
-              return (
-                <div
-                  key={ally.id}
-                  className="px-1.5 py-1 bg-zinc-900/75 border border-zinc-800/80 space-y-0.5"
-                >
-                  <div className="flex items-center justify-between gap-1 font-mono text-[9px]">
-                    <span className={ally.alive ? 'text-zinc-100 font-bold' : 'text-red-400 line-through'}>
-                      {ally.callsign}
-                    </span>
-                    <span className="text-zinc-400 text-[8px] truncate">{ally.stateLabel}</span>
+          <div className="space-y-1">
+            {[...hud.mpRoom.players]
+              .sort((a, b) =>
+                hud.mpRoom?.mode === 'pvp' ? b.kills - a.kills || a.deaths - b.deaths : 0,
+              )
+              .map((p) => {
+                const hpPct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100));
+                return (
+                  <div
+                    key={p.id}
+                    className="px-1.5 py-1 bg-zinc-900/80 border border-zinc-800/80 space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-1 font-mono text-[9px]">
+                      <span
+                        className={`truncate font-bold ${
+                          !p.alive
+                            ? 'text-red-400 line-through'
+                            : p.downed
+                              ? 'text-amber-300'
+                              : 'text-zinc-100'
+                        }`}
+                      >
+                        {p.callsign}
+                      </span>
+                      {hud.mpRoom?.mode === 'pvp' ? (
+                        <span className="text-amber-300 font-bold shrink-0">
+                          {p.kills}K · {p.deaths}D
+                        </span>
+                      ) : (
+                        <span className="text-zinc-400 text-[8px] shrink-0">
+                          {p.downed ? 'DOWN' : !p.alive ? 'KIA' : `${p.hp} HP`}
+                        </span>
+                      )}
+                    </div>
+                    {hud.mpRoom?.mode === 'coop' && (
+                      <div className="w-full h-1 bg-zinc-800">
+                        <div
+                          className={
+                            !p.alive
+                              ? 'h-full bg-red-600'
+                              : p.downed
+                                ? 'h-full bg-amber-400'
+                                : 'h-full bg-emerald-400'
+                          }
+                          style={{ width: `${hpPct}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div className="w-full h-1 bg-zinc-800">
-                    <div
-                      className={ally.alive ? 'h-full bg-sky-400' : 'h-full bg-red-600'}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
         </div>
+      ) : (
+        !compactHud &&
+        hud.squadAllies &&
+        hud.squadAllies.length > 0 && (
+          <div
+            className="px-2.5 py-1.5 bg-zinc-950/90 border border-zinc-700/80 w-[264px] space-y-1.5 pointer-events-auto"
+            data-testid="hud-squad-panel"
+            data-ui-interactive="true"
+          >
+            <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider">
+              <span className="text-sky-400 font-bold">SQUAD FIRETEAM</span>
+              <button
+                type="button"
+                onClick={onCycleSquadOrder}
+                data-testid="hud-squad-order-btn"
+                className="px-1.5 py-0.5 bg-zinc-900 hover:bg-zinc-800 border border-sky-500/60 text-sky-300 font-bold uppercase cursor-pointer"
+              >
+                [K] {(hud.squadOrder ?? 'follow').toUpperCase()}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {hud.squadAllies.map((ally) => {
+                const pct = Math.max(0, Math.min(100, (ally.hp / Math.max(1, ally.maxHp)) * 100));
+                return (
+                  <div
+                    key={ally.id}
+                    className="px-1.5 py-1 bg-zinc-900/75 border border-zinc-800/80 space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-1 font-mono text-[9px]">
+                      <span className={ally.alive ? 'text-zinc-100 font-bold' : 'text-red-400 line-through'}>
+                        {ally.callsign}
+                      </span>
+                      <span className="text-zinc-400 text-[8px] truncate">{ally.stateLabel}</span>
+                    </div>
+                    <div className="w-full h-1 bg-zinc-800">
+                      <div
+                        className={ally.alive ? 'h-full bg-sky-400' : 'h-full bg-red-600'}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )
       )}
     </div>
   );

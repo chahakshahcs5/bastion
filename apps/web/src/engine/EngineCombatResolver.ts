@@ -53,6 +53,17 @@ export function handleBossDamageResult(
   }
 }
 
+function isPvpRoom(ctx: EngineContext): boolean {
+  return ctx.state.activeMpRoom?.mode === 'pvp';
+}
+
+function isNonHostCoop(ctx: EngineContext): boolean {
+  return (
+    ctx.state.activeMpRoom?.mode === 'coop' &&
+    ctx.state.activeMpRoom.hostId !== ctx.mpClient.playerId
+  );
+}
+
 export function fireHeavyMountedShot(
   ctx: EngineContext,
   origin: Vec3Tuple,
@@ -71,14 +82,21 @@ export function fireHeavyMountedShot(
   const maxDist = worldHit ? worldHit.distance : 95;
   const bossHit = ctx.boss.raycastBoss(origin, dir, maxDist);
   const enemyHit = ctx.enemies.raycastEnemies(origin, dir, maxDist);
-  const hitPoint: Vec3Tuple =
-    bossHit && (!enemyHit || bossHit.distance <= enemyHit.distance)
-      ? bossHit.point
-      : enemyHit
-        ? enemyHit.point
-        : worldHit
-          ? worldHit.point
-          : { x: origin.x + dir.x * 75, y: origin.y + dir.y * 75, z: origin.z + dir.z * 75 };
+  const pvpHit =
+    isPvpRoom(ctx) && !explosiveCannon
+      ? ctx.remotePlayers.raycastPvpTarget(origin, dir, maxDist)
+      : null;
+
+  let hitPoint: Vec3Tuple = worldHit
+    ? worldHit.point
+    : { x: origin.x + dir.x * 75, y: origin.y + dir.y * 75, z: origin.z + dir.z * 75 };
+  if (pvpHit) {
+    hitPoint = pvpHit.point;
+  } else if (bossHit && (!enemyHit || bossHit.distance <= enemyHit.distance)) {
+    hitPoint = bossHit.point;
+  } else if (enemyHit) {
+    hitPoint = enemyHit.point;
+  }
 
   ctx.vfx.spawnRailTrail(
     origin,
@@ -89,7 +107,48 @@ export function fireHeavyMountedShot(
 
   if (explosiveCannon) {
     ctx.vfx.spawnExplosion(hitPoint, 6.5);
-    applyRadialExplosion(ctx, hitPoint, 6.5, damage, 'Vehicle Cannon');
+    applyRadialExplosion(ctx, hitPoint, 6.5, damage, 'Vehicle Cannon', 'turret');
+    return;
+  }
+
+  if (pvpHit) {
+    ctx.mpClient.sendPvpHit({
+      targetId: pvpHit.targetId,
+      weaponId: 'turret',
+      weaponName: 'Heavy Minigun',
+      distance: pvpHit.distance,
+      pelletHits: 1,
+      isHeadshot: pvpHit.isHeadshot,
+    });
+    ctx.weapon.triggerHitMarker(pvpHit.isHeadshot ? 'head' : 'body');
+    ctx.audio.playHitMarker(pvpHit.isHeadshot);
+    return;
+  }
+
+  if (isNonHostCoop(ctx)) {
+    if (bossHit && (!enemyHit || bossHit.distance <= enemyHit.distance)) {
+      ctx.mpClient.sendCoopEvent({
+        kind: 'boss_hit',
+        damage,
+        plateId: bossHit.plateId ?? undefined,
+        weaponId: 'turret',
+        weaponName: 'Heavy Minigun',
+      });
+      ctx.weapon.triggerHitMarker('body');
+      ctx.audio.playHitMarker(false);
+    } else if (enemyHit) {
+      ctx.mpClient.sendCoopEvent({
+        kind: 'enemy_hit',
+        enemyId: enemyHit.enemyId,
+        damage,
+        isHeadshot: false,
+        weaponId: 'turret',
+        weaponName: 'Heavy Minigun',
+        impulseDir: dir,
+      });
+      ctx.weapon.triggerHitMarker('body');
+      ctx.audio.playHitMarker(false);
+    }
     return;
   }
 
@@ -111,6 +170,10 @@ export function fireHeavyMountedShot(
 export function damageExplosiveBarrel(ctx: EngineContext, barrelId: string, damage: number): void {
   const barrel = ctx.getBuiltWorld().explosiveBarrels.find((b) => b.id === barrelId);
   if (!barrel || barrel.exploded) return;
+  if (isNonHostCoop(ctx)) {
+    ctx.mpClient.sendCoopEvent({ kind: 'barrel_hit', barrelId, damage });
+    return;
+  }
   barrel.hp -= damage;
   if (barrel.hp <= 0) {
     detonateBarrel(ctx, barrel);
@@ -126,7 +189,7 @@ export function detonateBarrel(ctx: EngineContext, barrel: ExplosiveBarrelEntity
   ctx.audio.playExplosion();
   ctx.vfx.spawnExplosion(barrel.position, 8.0);
   ctx.player.addTrauma(0.6);
-  applyRadialExplosion(ctx, barrel.position, 8.2, 165, 'Fuel Barrel');
+  applyRadialExplosion(ctx, barrel.position, 8.2, 165, 'Fuel Barrel', 'barrel');
 }
 
 export function applyRadialExplosion(
@@ -135,7 +198,75 @@ export function applyRadialExplosion(
   radius: number,
   maxDamage: number,
   sourceName: string,
+  weaponIdForPvp?: string,
 ): void {
+  if (isPvpRoom(ctx) && weaponIdForPvp) {
+    const rayStart: Vec3Tuple = { x: center.x, y: center.y + 0.35, z: center.z };
+    const pvpHits = ctx.remotePlayers.findPlayersInRadius(center, radius);
+    for (const hit of pvpHits) {
+      const targetCenter: Vec3Tuple = {
+        x: hit.position.x,
+        y: hit.position.y + 1.0,
+        z: hit.position.z,
+      };
+      if (!ctx.physics.hasLineOfSight(rayStart, targetCenter)) continue;
+      ctx.mpClient.sendPvpHit({
+        targetId: hit.targetId,
+        weaponId: weaponIdForPvp,
+        weaponName: sourceName,
+        distance: hit.distance,
+        pelletHits: 1,
+        isHeadshot: false,
+      });
+      ctx.weapon.triggerHitMarker('body');
+      ctx.audio.playHitMarker(false);
+    }
+  }
+
+  if (isNonHostCoop(ctx)) {
+    for (const b of ctx.getBuiltWorld().explosiveBarrels) {
+      if (!b.exploded && dist3D(center, b.position) <= radius * 0.85) {
+        ctx.mpClient.sendCoopEvent({ kind: 'barrel_hit', barrelId: b.id, damage: 999 });
+      }
+    }
+    const nearby = ctx.enemies.findNearbyEnemies(null, center, radius, 16);
+    for (const n of nearby) {
+      const d = dist3D(center, n.position);
+      const falloff = Math.max(0.25, 1 - d / Math.max(0.1, radius));
+      ctx.mpClient.sendCoopEvent({
+        kind: 'enemy_hit',
+        enemyId: n.id,
+        damage: Math.max(1, Math.round(maxDamage * falloff)),
+        isHeadshot: false,
+        weaponId: weaponIdForPvp ?? 'frag',
+        weaponName: sourceName,
+      });
+      ctx.weapon.triggerHitMarker('body');
+    }
+    if (ctx.boss.isActive()) {
+      const dBoss = dist3D(center, ctx.boss.getWorldPosition());
+      if (dBoss <= radius + 1.8) {
+        const falloff = Math.max(0.3, 1 - dBoss / Math.max(0.1, radius + 1.8));
+        ctx.mpClient.sendCoopEvent({
+          kind: 'boss_hit',
+          damage: Math.max(1, Math.round(maxDamage * 1.25 * falloff)),
+          weaponId: weaponIdForPvp ?? 'frag',
+          weaponName: sourceName,
+        });
+        ctx.weapon.triggerHitMarker('body');
+      }
+    }
+    const destructibleIds = ctx.destructibles.findIdsInRadius(center, radius);
+    for (const destructibleId of destructibleIds) {
+      ctx.mpClient.sendCoopEvent({
+        kind: 'destructible_hit',
+        destructibleId,
+        damage: maxDamage,
+      });
+    }
+    return;
+  }
+
   for (const b of ctx.getBuiltWorld().explosiveBarrels) {
     if (!b.exploded && dist3D(center, b.position) <= radius * 0.85) {
       detonateBarrel(ctx, b);

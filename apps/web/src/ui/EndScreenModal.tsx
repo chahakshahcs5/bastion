@@ -5,6 +5,7 @@ import type { RunStats } from '../types/game';
 
 interface EndScreenModalProps {
   stats: RunStats;
+  mpIsHost?: boolean;
   onPlayAgain: () => void;
   onNextLevel: () => void;
   onOpenStore: () => void;
@@ -13,6 +14,7 @@ interface EndScreenModalProps {
 
 export function EndScreenModal({
   stats,
+  mpIsHost = true,
   onPlayAgain,
   onNextLevel,
   onOpenStore,
@@ -21,7 +23,16 @@ export function EndScreenModal({
   const isVictory = stats.outcome === 'victory';
   const world = getWorldById(stats.worldId);
   const mode = getGameModeById(stats.modeId);
-  const hasNextLevel = isVictory && stats.levelNumber < 10;
+  const isMp = Boolean(stats.mpMode);
+  const hasNextLevel = !isMp && isVictory && stats.levelNumber < 10;
+  const heading =
+    stats.mpMode === 'pvp'
+      ? isVictory
+        ? 'Arena Champion'
+        : 'Match Complete'
+      : isVictory
+        ? 'Sector Secured'
+        : 'Operator Down';
 
   return (
     <div
@@ -33,7 +44,9 @@ export function EndScreenModal({
         <div className="px-6 py-4 border-b border-zinc-800 bg-zinc-900 flex items-end justify-between gap-3 shrink-0 modal-compact-header">
           <div className="min-w-0">
             <div className="font-mono text-[10px] lg:text-[11px] uppercase tracking-widest text-zinc-400 truncate">
-              {world.name} · {mode.name} · Level {stats.levelNumber}
+              {stats.mpMode
+                ? `${world.name} · LIVE ${stats.mpMode.toUpperCase()} MATCH`
+                : `${world.name} · ${mode.name} · Level ${stats.levelNumber}`}
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-0.5">
               <h2
@@ -41,9 +54,9 @@ export function EndScreenModal({
                   isVictory ? 'text-amber-400' : 'text-red-400'
                 }`}
               >
-                {isVictory ? 'Sector Secured' : 'Operator Down'}
+                {heading}
               </h2>
-              {isVictory && (
+              {isVictory && !stats.mpMode && (
                 <div
                   className="flex items-center gap-1 px-2 py-1 bg-zinc-950 border border-amber-500/50"
                   data-testid="end-screen-stars"
@@ -173,6 +186,43 @@ export function EndScreenModal({
               </table>
             </div>
           )}
+          {stats.mpStandings && stats.mpStandings.length > 0 && (
+            <div className="border border-sky-800/70 overflow-hidden">
+              <div className="px-3 py-1.5 bg-sky-950/60 font-mono text-[10px] uppercase tracking-wider text-sky-300 font-bold">
+                {stats.mpMode === 'pvp' ? 'PvP Final Standings' : 'Co-op Squad Roster'}
+              </div>
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="bg-zinc-900/90 text-zinc-400 text-[10px] uppercase">
+                  <tr>
+                    <th className="px-3 py-1.5">#</th>
+                    <th className="px-3 py-1.5">Operative</th>
+                    {stats.mpMode === 'pvp' && (
+                      <>
+                        <th className="px-3 py-1.5 text-right">Kills</th>
+                        <th className="px-3 py-1.5 text-right">Deaths</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/80 bg-zinc-950 text-zinc-200">
+                  {stats.mpStandings.map((row, idx) => (
+                    <tr key={row.playerId}>
+                      <td className="px-3 py-1.5 text-amber-400 font-bold">#{idx + 1}</td>
+                      <td className="px-3 py-1.5 font-bold text-zinc-100">{row.callsign}</td>
+                      {stats.mpMode === 'pvp' && (
+                        <>
+                          <td className="px-3 py-1.5 text-right text-amber-400 font-bold">
+                            {row.kills}
+                          </td>
+                          <td className="px-3 py-1.5 text-right text-zinc-300">{row.deaths}</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 border-t border-zinc-800 bg-zinc-900 shrink-0 modal-compact-footer">
@@ -188,14 +238,17 @@ export function EndScreenModal({
             )}
             <button
               type="button"
+              disabled={isMp && !mpIsHost}
               onClick={onPlayAgain}
-              className={`flex-1 py-2.5 font-bold cursor-pointer ${
-                hasNextLevel
-                  ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700'
-                  : 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+              className={`flex-1 py-2.5 font-bold ${
+                isMp && !mpIsHost
+                  ? 'bg-zinc-900 text-zinc-500 border border-zinc-800 cursor-not-allowed'
+                  : hasNextLevel
+                    ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 cursor-pointer'
+                    : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 cursor-pointer'
               }`}
             >
-              Play Again
+              {isMp ? (mpIsHost ? 'Host Rematch' : 'Waiting for Host...') : 'Play Again'}
             </button>
             <button
               type="button"
@@ -209,7 +262,7 @@ export function EndScreenModal({
               onClick={onMainMenu}
               className="px-4 py-2.5 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 border border-zinc-800 cursor-pointer"
             >
-              Menu
+              {isMp ? 'Leave Room' : 'Menu'}
             </button>
           </div>
         </div>

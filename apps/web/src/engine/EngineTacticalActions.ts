@@ -102,17 +102,54 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
       ctx.player.addArmor(50);
       break;
     case 'striker': {
-      const targets = ctx.enemies.findNearbyEnemies(null, ctx.player.position, 34, 4);
-      for (const t of targets) {
-        ctx.vfx.spawnExplosion(t.position, 4.0);
-        const dmgRes = ctx.enemies.damageEnemy(t.id, 135, ctx.player.position, undefined, 9.0);
-        if (dmgRes.killed) {
-          ctx.handleEnemyKilled(dmgRes, false, ab.name, false);
+      const mpMode = state.activeMpRoom?.mode;
+      const isNonHostCoop = mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
+      if (mpMode === 'pvp') {
+        const pvpTargets = ctx.remotePlayers.findPlayersInRadius(ctx.player.position, 28).slice(0, 3);
+        for (const t of pvpTargets) {
+          ctx.vfx.spawnExplosion(t.position, 4.0);
+          ctx.mpClient.sendPvpHit({
+            targetId: t.targetId,
+            weaponId: 'frag',
+            weaponName: ab.name,
+            distance: t.distance,
+            pelletHits: 1,
+            isHeadshot: false,
+          });
         }
-      }
-      if (ctx.boss.isActive()) {
-        const bRes = ctx.boss.damageBoss(180, ctx.vfx, ctx.audio);
-        ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+      } else {
+        const targets = ctx.enemies.findNearbyEnemies(null, ctx.player.position, 34, 4);
+        for (const t of targets) {
+          ctx.vfx.spawnExplosion(t.position, 4.0);
+          if (isNonHostCoop) {
+            ctx.mpClient.sendCoopEvent({
+              kind: 'enemy_hit',
+              enemyId: t.id,
+              damage: 135,
+              isHeadshot: false,
+              weaponId: 'frag',
+              weaponName: ab.name,
+            });
+          } else {
+            const dmgRes = ctx.enemies.damageEnemy(t.id, 135, ctx.player.position, undefined, 9.0);
+            if (dmgRes.killed) {
+              ctx.handleEnemyKilled(dmgRes, false, ab.name, false);
+            }
+          }
+        }
+        if (ctx.boss.isActive()) {
+          if (isNonHostCoop) {
+            ctx.mpClient.sendCoopEvent({
+              kind: 'boss_hit',
+              damage: 180,
+              weaponId: 'frag',
+              weaponName: ab.name,
+            });
+          } else {
+            const bRes = ctx.boss.damageBoss(180, ctx.vfx, ctx.audio);
+            ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+          }
+        }
       }
       ctx.audio.playExplosion();
       break;
@@ -130,7 +167,7 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
       ctx.player.applyLaunchVelocity({ x: fwdX * 14, y: 5.5, z: fwdZ * 14 });
       ctx.vfx.spawnExplosion(ctx.player.position, 7.5);
       ctx.audio.playExplosion();
-      ctx.applyRadialExplosion(ctx.player.position, 7.5, 150, ab.name);
+      ctx.applyRadialExplosion(ctx.player.position, 7.5, 150, ab.name, 'frag');
       break;
     }
     case 'medic':
@@ -139,21 +176,57 @@ export function triggerOperatorAbility(ctx: EngineContext): boolean {
       ctx.player.activateOverdrive(5);
       break;
     case 'ronin': {
+      const mpMode = state.activeMpRoom?.mode;
+      const isNonHostCoop = mpMode === 'coop' && state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
       state.activeTimeScale = 0.5;
       const fwdX = -Math.sin(ctx.player.yaw);
       const fwdZ = -Math.cos(ctx.player.yaw);
       ctx.player.applyLaunchVelocity({ x: fwdX * 13, y: 2.5, z: fwdZ * 13 });
-      const targets = ctx.enemies.findNearbyEnemies(null, ctx.player.position, 8.0, 6);
-      for (const t of targets) {
-        const dmgRes = ctx.enemies.damageEnemy(t.id, 195, ctx.player.position, undefined, 11.0);
-        if (dmgRes.killed) {
-          state.meleeKillsRun++;
-          ctx.handleEnemyKilled(dmgRes, true, ab.name, false);
+      if (mpMode === 'pvp') {
+        const pvpTargets = ctx.remotePlayers.findPlayersInRadius(ctx.player.position, 5.5);
+        for (const t of pvpTargets) {
+          ctx.mpClient.sendPvpHit({
+            targetId: t.targetId,
+            weaponId: 'ronin_katana',
+            weaponName: ab.name,
+            distance: t.distance,
+            pelletHits: 1,
+            isHeadshot: false,
+          });
         }
-      }
-      if (ctx.boss.isActive() && dist3D(ctx.player.position, ctx.boss.getWorldPosition()) <= 9.0) {
-        const bRes = ctx.boss.damageBoss(220, ctx.vfx, ctx.audio);
-        ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+      } else {
+        const targets = ctx.enemies.findNearbyEnemies(null, ctx.player.position, 8.0, 6);
+        for (const t of targets) {
+          if (isNonHostCoop) {
+            ctx.mpClient.sendCoopEvent({
+              kind: 'enemy_hit',
+              enemyId: t.id,
+              damage: 195,
+              isHeadshot: true,
+              weaponId: 'ronin_katana',
+              weaponName: ab.name,
+            });
+          } else {
+            const dmgRes = ctx.enemies.damageEnemy(t.id, 195, ctx.player.position, undefined, 11.0);
+            if (dmgRes.killed) {
+              state.meleeKillsRun++;
+              ctx.handleEnemyKilled(dmgRes, true, ab.name, false);
+            }
+          }
+        }
+        if (ctx.boss.isActive() && dist3D(ctx.player.position, ctx.boss.getWorldPosition()) <= 9.0) {
+          if (isNonHostCoop) {
+            ctx.mpClient.sendCoopEvent({
+              kind: 'boss_hit',
+              damage: 220,
+              weaponId: 'ronin_katana',
+              weaponName: ab.name,
+            });
+          } else {
+            const bRes = ctx.boss.damageBoss(220, ctx.vfx, ctx.audio);
+            ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, ab.name, bRes.shatteredPlateLabel);
+          }
+        }
       }
       ctx.audio.playMeleeSlash();
       break;

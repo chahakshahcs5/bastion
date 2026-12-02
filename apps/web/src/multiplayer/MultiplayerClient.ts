@@ -1,13 +1,23 @@
 import type {
+  CoopEventPayload,
+  CoopWorldSyncState,
   LiveRoomState,
   MultiplayerMode,
   PublicRoomSummary,
+  PvpStandingsEntry,
   RemoteRoomPlayer,
   Vec3Tuple,
   WorldId,
 } from '@bastion/shared';
 
-export type { LiveRoomState, PublicRoomSummary, RemoteRoomPlayer };
+export type {
+  CoopEventPayload,
+  CoopWorldSyncState,
+  LiveRoomState,
+  PublicRoomSummary,
+  PvpStandingsEntry,
+  RemoteRoomPlayer,
+};
 
 function resolveWsUrl(): string {
   const configured =
@@ -22,8 +32,22 @@ export interface MultiplayerClientEvents {
   onRoomsList?: (rooms: PublicRoomSummary[]) => void;
   onRoomState?: (room: LiveRoomState | null) => void;
   onMatchStarted?: (room: LiveRoomState) => void;
+  onMatchEnded?: (payload: {
+    winnerId: string | null;
+    winnerCallsign: string | null;
+    standings: PvpStandingsEntry[];
+    room: LiveRoomState;
+  }) => void;
+  onCoopMatchEnded?: (payload: { outcome: 'victory' | 'defeat'; room: LiveRoomState }) => void;
+  onSessionExpired?: () => void;
   onRemotePlayerState?: (state: RemoteRoomPlayer) => void;
-  onRemotePlayerFired?: (payload: { playerId: string; origin?: Vec3Tuple; dir?: Vec3Tuple }) => void;
+  onRemotePlayerFired?: (payload: {
+    playerId: string;
+    origin?: Vec3Tuple;
+    dir?: Vec3Tuple;
+    endPoint?: Vec3Tuple;
+    weaponId?: string;
+  }) => void;
   onRemotePlayerPing?: (payload: {
     playerId: string;
     position: Vec3Tuple;
@@ -32,22 +56,33 @@ export interface MultiplayerClientEvents {
     sender: string;
   }) => void;
   onPvpHit?: (payload: {
+    attackerId: string;
     attackerCallsign: string;
+    attackerPosition?: Vec3Tuple;
     targetId: string;
     targetCallsign: string;
     damage: number;
     remainingHp: number;
+    remainingArmor: number;
     killed: boolean;
+    respawnPosition?: Vec3Tuple | null;
+    respawnYaw?: number | null;
     isHeadshot: boolean;
     weaponName: string;
+  }) => void;
+  onCoopState?: (state: CoopWorldSyncState) => void;
+  onCoopEvent?: (payload: {
+    senderId: string;
+    senderCallsign: string;
+    event: CoopEventPayload;
   }) => void;
   onError?: (error: string) => void;
 }
 
 /**
  * Real-time WebSocket client connected to the server's `/ws` MultiplayerRoomManager.
- * Handles room creation, join/leave, ready toggles, match launches, throttled 15Hz
- * position/orientation sync, and authoritative PvP damage messages.
+ * Handles room creation, join/leave, session reconnect recovery, ready toggles,
+ * throttled 15Hz player & Co-op state sync, tactical pings, and server-authoritative PvP combat.
  */
 export class MultiplayerClient {
   private ws: WebSocket | null = null;
@@ -59,7 +94,10 @@ export class MultiplayerClient {
   private legacyListener: MultiplayerClientEvents | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private shouldStayConnected = false;
+  private reconnectToken: string | null = null;
+  private pendingResumeToken: string | null = null;
   private lastStateSentMs = 0;
+  private lastCoopSentMs = 0;
 
   public subscribe(listeners: MultiplayerClientEvents): () => void {
     this.subscribers.add(listeners);
@@ -109,6 +147,10 @@ export class MultiplayerClient {
       ws.onopen = () => {
         this.connected = true;
         this.emit('onConnectionChange', true, this.playerId);
+        if (this.currentRoom && this.reconnectToken) {
+          this.pendingResumeToken = this.reconnectToken;
+          this.send({ type: 'resume_session', reconnectToken: this.reconnectToken });
+        }
         this.requestRoomsList();
       };
 
@@ -142,6 +184,8 @@ export class MultiplayerClient {
 
   public disconnect(): void {
     this.shouldStayConnected = false;
+    this.pendingResumeToken = null;
+    this.reconnectToken = null;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -169,10 +213,31 @@ export class MultiplayerClient {
   private handleMessage(msg: Record<string, unknown>): void {
     const type = typeof msg.type === 'string' ? msg.type : '';
     if (type === 'welcome') {
-      this.playerId = typeof msg.playerId === 'string' ? msg.playerId : null;
+      if (!this.pendingResumeToken) {
+        this.playerId = typeof msg.playerId === 'string' ? msg.playerId : null;
+        this.reconnectToken = typeof msg.reconnectToken === 'string' ? msg.reconnectToken : null;
+      }
       this.publicRooms = Array.isArray(msg.rooms) ? (msg.rooms as PublicRoomSummary[]) : [];
       this.emit('onConnectionChange', true, this.playerId);
       this.emit('onRoomsList', this.publicRooms);
+      return;
+    }
+    if (type === 'session_resumed') {
+      this.pendingResumeToken = null;
+      this.playerId = typeof msg.playerId === 'string' ? msg.playerId : this.playerId;
+      this.reconnectToken =
+        typeof msg.reconnectToken === 'string' ? msg.reconnectToken : this.reconnectToken;
+      const room = (msg.room as LiveRoomState | null) ?? null;
+      this.currentRoom = room;
+      this.emit('onConnectionChange', true, this.playerId);
+      this.emit('onRoomState', room);
+      return;
+    }
+    if (type === 'session_expired') {
+      this.pendingResumeToken = null;
+      this.currentRoom = null;
+      this.emit('onRoomState', null);
+      this.emit('onSessionExpired');
       return;
     }
     if (type === 'rooms_list') {
@@ -186,12 +251,43 @@ export class MultiplayerClient {
       this.emit('onRoomState', room);
       return;
     }
+    if (type === 'left_room') {
+      this.currentRoom = null;
+      this.emit('onRoomState', null);
+      return;
+    }
     if (type === 'match_started') {
       const room = msg.room as LiveRoomState | undefined;
       if (room) {
         this.currentRoom = room;
         this.emit('onRoomState', room);
         this.emit('onMatchStarted', room);
+      }
+      return;
+    }
+    if (type === 'match_ended') {
+      const room = msg.room as LiveRoomState | undefined;
+      if (room) {
+        this.currentRoom = room;
+        this.emit('onRoomState', room);
+        this.emit('onMatchEnded', {
+          winnerId: typeof msg.winnerId === 'string' ? msg.winnerId : null,
+          winnerCallsign: typeof msg.winnerCallsign === 'string' ? msg.winnerCallsign : null,
+          standings: Array.isArray(msg.standings) ? (msg.standings as PvpStandingsEntry[]) : [],
+          room,
+        });
+      }
+      return;
+    }
+    if (type === 'coop_match_end') {
+      const room = msg.room as LiveRoomState | undefined;
+      if (room) {
+        this.currentRoom = room;
+        this.emit('onRoomState', room);
+        this.emit('onCoopMatchEnded', {
+          outcome: msg.outcome === 'victory' ? 'victory' : 'defeat',
+          room,
+        });
       }
       return;
     }
@@ -211,6 +307,8 @@ export class MultiplayerClient {
         playerId: String(msg.playerId ?? ''),
         origin: msg.origin as Vec3Tuple | undefined,
         dir: msg.dir as Vec3Tuple | undefined,
+        endPoint: msg.endPoint as Vec3Tuple | undefined,
+        weaponId: typeof msg.weaponId === 'string' ? msg.weaponId : undefined,
       });
       return;
     }
@@ -230,14 +328,31 @@ export class MultiplayerClient {
         this.emit('onRoomState', this.currentRoom);
       }
       this.emit('onPvpHit', {
+        attackerId: String(msg.attackerId ?? ''),
         attackerCallsign: String(msg.attackerCallsign ?? 'Rival'),
+        attackerPosition: msg.attackerPosition as Vec3Tuple | undefined,
         targetId: String(msg.targetId ?? ''),
         targetCallsign: String(msg.targetCallsign ?? 'Operative'),
         damage: Number(msg.damage ?? 0),
         remainingHp: Number(msg.remainingHp ?? 100),
+        remainingArmor: Number(msg.remainingArmor ?? 0),
         killed: Boolean(msg.killed),
+        respawnPosition: (msg.respawnPosition as Vec3Tuple | null | undefined) ?? null,
+        respawnYaw: typeof msg.respawnYaw === 'number' ? msg.respawnYaw : null,
         isHeadshot: Boolean(msg.isHeadshot),
         weaponName: String(msg.weaponName ?? 'Rifle'),
+      });
+      return;
+    }
+    if (type === 'coop_state' && msg.state) {
+      this.emit('onCoopState', msg.state as CoopWorldSyncState);
+      return;
+    }
+    if (type === 'coop_event' && msg.event) {
+      this.emit('onCoopEvent', {
+        senderId: String(msg.senderId ?? ''),
+        senderCallsign: String(msg.senderCallsign ?? 'Ally'),
+        event: msg.event as CoopEventPayload,
       });
       return;
     }
@@ -270,6 +385,7 @@ export class MultiplayerClient {
   }
 
   public leaveRoom(): void {
+    this.pendingResumeToken = null;
     this.send({ type: 'leave_room' });
     this.currentRoom = null;
     this.emit('onRoomState', null);
@@ -283,6 +399,10 @@ export class MultiplayerClient {
     this.send({ type: 'start_match' });
   }
 
+  public restartMatch(): void {
+    this.send({ type: 'restart_match' });
+  }
+
   public sendPlayerStateThrottled(payload: {
     position: Vec3Tuple;
     yaw: number;
@@ -290,6 +410,9 @@ export class MultiplayerClient {
     weaponId: string;
     operatorId: string;
     hp: number;
+    armor: number;
+    crouching: boolean;
+    downed: boolean;
   }): void {
     if (!this.currentRoom || !this.connected) return;
     const now = performance.now();
@@ -298,9 +421,14 @@ export class MultiplayerClient {
     this.send({ type: 'player_state', ...payload });
   }
 
-  public sendPlayerFired(origin: Vec3Tuple, dir: Vec3Tuple): void {
+  public sendPlayerFired(
+    origin: Vec3Tuple,
+    dir: Vec3Tuple,
+    endPoint?: Vec3Tuple,
+    weaponId?: string,
+  ): void {
     if (!this.currentRoom || !this.connected) return;
-    this.send({ type: 'player_fired', origin, dir });
+    this.send({ type: 'player_fired', origin, dir, endPoint, weaponId });
   }
 
   public sendPlayerPing(
@@ -313,8 +441,33 @@ export class MultiplayerClient {
     this.send({ type: 'player_ping', position, kind, label, sender });
   }
 
-  public sendPvpHit(targetId: string, damage: number, isHeadshot: boolean, weaponName: string): void {
+  public sendPvpHit(params: {
+    targetId: string;
+    weaponId: string;
+    weaponName: string;
+    distance: number;
+    pelletHits: number;
+    isHeadshot: boolean;
+  }): void {
     if (!this.currentRoom || this.currentRoom.mode !== 'pvp' || !this.connected) return;
-    this.send({ type: 'pvp_hit', targetId, damage, isHeadshot, weaponName });
+    this.send({ type: 'pvp_hit', ...params });
+  }
+
+  public sendCoopStateThrottled(state: CoopWorldSyncState): void {
+    if (!this.currentRoom || this.currentRoom.mode !== 'coop' || !this.connected) return;
+    const now = performance.now();
+    if (now - this.lastCoopSentMs < 66) return;
+    this.lastCoopSentMs = now;
+    this.send({ type: 'coop_state', state });
+  }
+
+  public sendCoopEvent(event: CoopEventPayload): void {
+    if (!this.currentRoom || this.currentRoom.mode !== 'coop' || !this.connected) return;
+    this.send({ type: 'coop_event', event });
+  }
+
+  public sendCoopMatchEnd(outcome: 'victory' | 'defeat'): void {
+    if (!this.currentRoom || this.currentRoom.mode !== 'coop' || !this.connected) return;
+    this.send({ type: 'coop_match_end', outcome });
   }
 }

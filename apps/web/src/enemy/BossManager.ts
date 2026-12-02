@@ -9,7 +9,13 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import { getBiomeBossDefinition, type BiomeBossDefinition } from '../data/OperatorAbilities';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { PlayerController } from '../player/PlayerController';
-import type { BossHudState, RadarBlip, Vec3Tuple, WorldId } from '../types/game';
+import type {
+  BossHudState,
+  CoopBossSyncState,
+  RadarBlip,
+  Vec3Tuple,
+  WorldId,
+} from '../types/game';
 import {
   applyBossPlateDamage,
   createBossArmorPlates,
@@ -60,6 +66,7 @@ export class BossManager {
   private disposed = false;
 
   private active = false;
+  private worldId: WorldId = 'bastion_courtyard';
   private bossDef: BiomeBossDefinition = getBiomeBossDefinition('bastion_courtyard');
   private name = 'DUNE BEHEMOTH';
   private subtitle = 'Siege Walker';
@@ -263,6 +270,7 @@ export class BossManager {
     audio?: AudioEngine,
     worldId: WorldId = 'bastion_courtyard',
   ): void {
+    this.worldId = worldId;
     this.bossDef = getBiomeBossDefinition(worldId);
     this.name = this.bossDef.name;
     this.subtitle = this.bossDef.subtitle;
@@ -626,6 +634,90 @@ export class BossManager {
       if (launched > 0) {
         this.attackAnimTimer = 0.7;
         audio.playEnemyWindup('heavy', dist);
+      }
+    }
+  }
+
+  public getSyncSnapshot(): CoopBossSyncState | null {
+    if (!this.active) return null;
+    return {
+      active: this.active,
+      worldId: this.worldId,
+      position: { ...this.pos },
+      yaw: this.yaw,
+      hp: Math.ceil(this.hp),
+      maxHp: this.maxHp,
+      phase: this.phase,
+      plates: this.armorPlates.map((p) => ({
+        id: p.id,
+        hp: Math.ceil(p.hp),
+        maxHp: p.maxHp,
+        destroyed: p.destroyed,
+      })),
+    };
+  }
+
+  public applySyncSnapshot(
+    snap: CoopBossSyncState | null,
+    audio: AudioEngine,
+    vfx: VfxManager,
+  ): void {
+    if (!snap || !snap.active) {
+      if (this.active) {
+        this.active = false;
+        this.mechRoot.visible = false;
+        vfx.spawnExplosion({ x: this.pos.x, y: 1.5, z: this.pos.z }, 9);
+        audio.playExplosion(4);
+      }
+      return;
+    }
+
+    if (!this.active || this.worldId !== snap.worldId) {
+      this.spawnBoss(snap.position, 1.0, audio, snap.worldId);
+    }
+
+    this.maxHp = snap.maxHp;
+    this.hp = snap.hp;
+    if (this.phase === 1 && snap.phase === 2) {
+      this.reactorMat.color.setHex(0xff2626);
+      this.shieldRing.visible = true;
+      audio.playBossRoar();
+    }
+    this.phase = snap.phase;
+    this.pos = { ...snap.position };
+    this.yaw = snap.yaw;
+
+    for (const sp of snap.plates) {
+      const local = this.armorPlates.find((p) => p.id === sp.id);
+      if (local) {
+        local.hp = sp.hp;
+        local.maxHp = sp.maxHp;
+        local.destroyed = sp.destroyed;
+      }
+    }
+  }
+
+  public updateRemoteDisplay(realDt: number): void {
+    if (!this.active) return;
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer -= realDt;
+      if (this.hitFlashTimer <= 0) {
+        for (const part of this.flashTargets) part.mesh.material = part.baseMat;
+      }
+    }
+    this.mechRoot.position.lerp(new THREE.Vector3(this.pos.x, this.pos.y, this.pos.z), Math.min(1, realDt * 12));
+    this.mechRoot.rotation.y = this.yaw;
+    this.mechRoot.visible = true;
+    this.skinnedBoss?.mixer.update(realDt);
+    this.shieldRing.rotation.z += realDt * 2.5;
+    for (const plate of this.armorPlates) {
+      const entry = this.plateMeshes.get(plate.id);
+      if (!entry) continue;
+      entry.mesh.visible = !plate.destroyed;
+      if (!plate.destroyed) {
+        const hpFrac = plate.hp / Math.max(1, plate.maxHp);
+        entry.mat.opacity = 0.48 + Math.sin(performance.now() * 0.009) * 0.18;
+        entry.mat.color.setHex(hpFrac < 0.4 ? 0xff2d2d : this.bossDef.emissiveHex);
       }
     }
   }

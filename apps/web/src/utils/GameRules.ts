@@ -1,3 +1,4 @@
+import { applyArmorAndHealthDamage, calculateDamage } from '@bastion/shared';
 import { GUN_GAME_LADDER } from '../data/WeaponsCatalog';
 import {
   DEFAULT_SETTINGS,
@@ -7,6 +8,8 @@ import {
   type WorldId,
 } from '../types/game';
 import { clamp } from './MathUtils';
+
+export { applyArmorAndHealthDamage, calculateDamage };
 
 export const TARGET_KILLS = 12;
 export const PLAYER_MAX_HEALTH = 100;
@@ -20,23 +23,6 @@ export interface AmmoState {
   inMag: number;
   reserve: number;
   magSize: number;
-}
-
-export function calculateDamage(
-  baseDamage: number,
-  isHeadshot: boolean,
-  distance: number,
-  headshotMult: number = AR_HEADSHOT_MULTIPLIER,
-  falloffStart = 32,
-  falloffEnd = 75,
-): number {
-  let falloff = 1.0;
-  if (distance > falloffStart) {
-    const t = clamp((distance - falloffStart) / Math.max(1, falloffEnd - falloffStart), 0, 1);
-    falloff = 1.0 - t * 0.35;
-  }
-  const mult = isHeadshot ? headshotMult : 1.0;
-  return Math.max(1, Math.round(baseDamage * mult * falloff));
 }
 
 export function computeDamageWithFalloff(
@@ -90,32 +76,6 @@ export function calculateKillCredits(
   const hs = isHeadshot ? 50 : 0;
   const streakBonus = Math.min(Math.max(0, streak - 1) * 15, 90);
   return Math.round((baseBounty + hs + streakBonus) * operatorCreditMult);
-}
-
-/**
- * Splits incoming damage across Ballistic Armor (absorbs 65% of damage) and Health.
- */
-export function applyArmorAndHealthDamage(
-  health: number,
-  armor: number,
-  incomingDamage: number,
-): { health: number; armor: number; defeated: boolean } {
-  if (incomingDamage <= 0 || health <= 0) {
-    return { health, armor, defeated: health <= 0 };
-  }
-  let remaining = incomingDamage;
-  let nextArmor = armor;
-  if (nextArmor > 0) {
-    const absorbed = Math.min(nextArmor, Math.ceil(incomingDamage * 0.65));
-    nextArmor = Math.max(0, nextArmor - absorbed);
-    remaining = Math.max(1, incomingDamage - absorbed);
-  }
-  const nextHealth = Math.max(0, health - remaining);
-  return {
-    health: nextHealth,
-    armor: nextArmor,
-    defeated: nextHealth <= 0,
-  };
 }
 
 export function canReload(ammo: AmmoState): boolean {

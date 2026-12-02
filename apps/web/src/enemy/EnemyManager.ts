@@ -16,6 +16,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { PlayerController } from '../player/PlayerController';
 import type { MaterialLibrary } from '../rendering/ProceduralMaterials';
 import type {
+  CoopEnemySyncState,
   EnemyArchetype,
   PatrolRoute,
   RadarBlip,
@@ -332,6 +333,200 @@ export class EnemyManager {
       });
     }
     return out;
+  }
+
+  public clearAllEnemies(): void {
+    this.clearEnemies();
+  }
+
+  public getSyncSnapshot(): CoopEnemySyncState[] {
+    return this.enemies.map((e) => ({
+      id: e.brain.id,
+      archetype: e.brain.archetype,
+      position: { ...e.brain.position },
+      yaw: e.brain.yaw,
+      hp: Math.ceil(e.brain.hp),
+      maxHp: e.brain.maxHp,
+      fsm: e.brain.fsm,
+      stunned: e.brain.fsm === 'STUNNED' || e.slowTimer > 0,
+    }));
+  }
+
+  public applySyncSnapshot(list: ReadonlyArray<CoopEnemySyncState>): void {
+    const keepIds = new Set<string>();
+    for (let i = 0; i < list.length; i++) {
+      const snap = list[i];
+      keepIds.add(snap.id);
+      const cfg = ARCHETYPE_CONFIGS[snap.archetype];
+      let existing = this.enemies.find((e) => e.brain.id === snap.id);
+      if (!existing) {
+        const brain = createEnemyBrain(
+          snap.id,
+          snap.archetype,
+          snap.position,
+          snap.yaw,
+          [snap.position],
+          1.0,
+        );
+        brain.hp = snap.hp;
+        brain.maxHp = snap.maxHp;
+        brain.fsm = snap.fsm;
+        const rig = cfg.isAerial
+          ? this.createDroneRig(snap.archetype)
+          : this.createHumanoidRig(snap.archetype);
+        rig.root.position.set(snap.position.x, snap.position.y, snap.position.z);
+        rig.root.rotation.y = snap.yaw;
+        this.group.add(rig.root);
+        existing = {
+          brain,
+          rig,
+          spawnIndex: i % Math.max(1, this.enemySpawns.length),
+          walkCycle: i * 1.1,
+          hitFlashTimer: 0,
+          koRollAngle: 0,
+          koVel: new THREE.Vector3(),
+          koYawVel: 0,
+          hoverPhase: i * 1.4,
+          lastFiredTime: -10,
+          slowTimer: snap.stunned ? 1 : 0,
+          lastLosCheckSec: -1,
+          cachedHasLos: false,
+        };
+        this.enemies.push(existing);
+      } else {
+        const wasAlive = existing.brain.fsm !== 'DEAD' && existing.brain.fsm !== 'RESPAWN';
+        const nowAlive = snap.fsm !== 'DEAD' && snap.fsm !== 'RESPAWN';
+        if (!wasAlive && nowAlive) {
+          existing.koRollAngle = 0;
+          existing.rig.bodyPivot.rotation.set(0, 0, 0);
+          existing.rig.bodyPivot.position.set(0, 0, 0);
+          existing.rig.skinned?.playIntent('idle', 0.05, 1.0, false);
+          this.restoreMaterials(existing);
+        }
+        if (snap.hp < existing.brain.hp) {
+          existing.hitFlashTimer = 0.055;
+          for (const part of existing.rig.flashTargets) {
+            part.mesh.material = this.materials.enemyHitFlash;
+          }
+        }
+        existing.brain.position = { ...snap.position };
+        existing.brain.yaw = snap.yaw;
+        existing.brain.hp = snap.hp;
+        existing.brain.maxHp = snap.maxHp;
+        existing.brain.fsm = snap.fsm;
+        existing.slowTimer = snap.stunned ? 1 : 0;
+      }
+
+      const hpRatio = clamp(snap.hp / Math.max(1, snap.maxHp), 0, 1);
+      existing.rig.hpBarBg.visible =
+        snap.fsm !== 'DEAD' && snap.fsm !== 'RESPAWN' && hpRatio < 0.99;
+      existing.rig.hpBarFill.scale.x = Math.max(0.001, hpRatio);
+      existing.rig.hpBarFill.position.x = -(1 - hpRatio) * 0.36;
+      existing.rig.root.visible = snap.fsm !== 'RESPAWN';
+    }
+
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!keepIds.has(e.brain.id)) {
+        e.rig.disposed = true;
+        e.rig.skinned?.mixer.stopAllAction();
+        disposeObjectSafe(e.rig.root);
+        this.group.remove(e.rig.root);
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  public updateRemoteDisplay(realDt: number, cameraPos: Vec3Tuple): void {
+    for (const t of this.tracerPool.items) {
+      if (!t.active) continue;
+      t.life += realDt;
+      if (t.life >= t.maxLife) {
+        t.active = false;
+        t.mesh.visible = false;
+      } else {
+        t.material.opacity = (1 - t.life / t.maxLife) * 0.85;
+      }
+    }
+
+    const alpha = Math.min(1, realDt * 14);
+    for (const e of this.enemies) {
+      const cfg = ARCHETYPE_CONFIGS[e.brain.archetype];
+      if (e.hitFlashTimer > 0) {
+        e.hitFlashTimer -= realDt;
+        if (e.hitFlashTimer <= 0) this.restoreMaterials(e);
+      }
+      if (e.rig.hpBarBg.visible) {
+        e.rig.hpBarBg.lookAt(cameraPos.x, cameraPos.y, cameraPos.z);
+      }
+      if (e.brain.fsm === 'RESPAWN') {
+        e.rig.root.visible = false;
+        continue;
+      }
+      e.rig.root.visible = true;
+      e.rig.skinned?.mixer.update(realDt);
+
+      if (e.brain.fsm === 'DEAD') {
+        if (e.rig.skinned && e.rig.hasDeathClip) {
+          e.rig.skinned.playIntent('death', 0.1, 1.0, true);
+        } else {
+          e.koRollAngle = Math.min(Math.PI * 0.49, e.koRollAngle + realDt * 5.2);
+          e.rig.bodyPivot.rotation.x = -e.koRollAngle;
+          if (!cfg.isAerial) {
+            e.rig.bodyPivot.position.y = Math.sin(e.koRollAngle) * 0.14;
+          }
+        }
+        e.rig.telegraphOrb.visible = false;
+        e.rig.stunHalo.visible = false;
+        e.rig.hpBarBg.visible = false;
+        continue;
+      }
+
+      const prevX = e.rig.root.position.x;
+      const prevZ = e.rig.root.position.z;
+      e.rig.root.position.x += (e.brain.position.x - prevX) * alpha;
+      e.rig.root.position.z += (e.brain.position.z - prevZ) * alpha;
+      if (cfg.isAerial) {
+        e.hoverPhase += realDt * 3.2;
+        e.rig.root.position.y = e.brain.position.y + Math.sin(e.hoverPhase) * 0.25;
+        for (const r of e.rig.rotors) r.rotation.y += realDt * 24;
+      } else {
+        e.rig.root.position.y += (e.brain.position.y - e.rig.root.position.y) * alpha;
+      }
+
+      const movedDist = Math.hypot(
+        e.rig.root.position.x - prevX,
+        e.rig.root.position.z - prevZ,
+      );
+      const approxSpeed = realDt > 0.001 ? movedDist / realDt : 0;
+      e.rig.root.rotation.y += angleDiff(e.rig.root.rotation.y, e.brain.yaw) * alpha;
+      e.rig.stunHalo.visible = e.brain.fsm === 'STUNNED' || e.slowTimer > 0;
+      e.rig.telegraphOrb.visible = e.brain.fsm === 'WINDUP';
+
+      if (!cfg.isAerial) {
+        if (approxSpeed > 0.35) {
+          e.walkCycle += approxSpeed * realDt * 2.6;
+          const swing = Math.sin(e.walkCycle) * 0.55;
+          e.rig.leftLeg.rotation.x = swing;
+          e.rig.rightLeg.rotation.x = -swing;
+        } else {
+          e.rig.leftLeg.rotation.x *= 0.85;
+          e.rig.rightLeg.rotation.x *= 0.85;
+        }
+      }
+
+      if (e.rig.skinned) {
+        if (e.brain.fsm === 'WINDUP') {
+          e.rig.skinned.playIntent('attack', 0.12, 1.25);
+        } else if (approxSpeed > 3.6) {
+          e.rig.skinned.playIntent('run', 0.18, 1.0);
+        } else if (approxSpeed > 0.35) {
+          e.rig.skinned.playIntent('walk', 0.18, 1.0);
+        } else {
+          e.rig.skinned.playIntent('idle', 0.22, 1.0);
+        }
+      }
+    }
   }
 
   private clearEnemies(): void {
@@ -1096,6 +1291,10 @@ export class EnemyManager {
     allowCombat: boolean,
     isRayBlockedBySmoke: (from: Vec3Tuple, to: Vec3Tuple) => boolean,
     absorbIncomingDamage?: (dmg: number, attackerPos?: Vec3Tuple) => boolean,
+    coopRemoteTargets?: {
+      targets: Array<{ id: string; position: Vec3Tuple; downed: boolean }>;
+      onDamageRemotePlayer: (playerId: string, damage: number, attackerPos: Vec3Tuple) => void;
+    },
   ): void {
     for (const t of this.tracerPool.items) {
       if (!t.active) continue;
@@ -1140,14 +1339,47 @@ export class EnemyManager {
         y: cfg.isAerial ? e.brain.position.y : e.brain.position.y + 1.55 * cfg.scale,
         z: e.brain.position.z,
       };
-      const dist = dist3D(enemyEye, playerEye);
+
+      // Pick nearest alive target among local host player and Co-op remote squadmates
+      let targetId = 'local';
+      let targetPos = player.position;
+      let targetEye = playerEye;
+      let targetAlive = playerAlive;
+      let targetCrouching = player.isCrouching;
+      let targetSprinting = player.isSprinting;
+      let targetCloaked = player.isCloaked;
+      let targetHeight = player.isCrouching ? 1.15 : 1.8;
+      let targetSpreadPenalty = player.isSprinting ? 0.038 : player.horizontalSpeed > 2 ? 0.02 : 0;
+
+      if (allowCombat && coopRemoteTargets && coopRemoteTargets.targets.length > 0) {
+        let bestTargetDist = playerAlive && !player.isDowned ? dist3D(enemyEye, playerEye) : Infinity;
+        for (const rt of coopRemoteTargets.targets) {
+          if (rt.downed) continue;
+          const rtEye: Vec3Tuple = { x: rt.position.x, y: rt.position.y + 1.5, z: rt.position.z };
+          const rd = dist3D(enemyEye, rtEye);
+          if (rd < bestTargetDist) {
+            bestTargetDist = rd;
+            targetId = rt.id;
+            targetPos = rt.position;
+            targetEye = rtEye;
+            targetAlive = true;
+            targetCrouching = false;
+            targetSprinting = false;
+            targetCloaked = false;
+            targetHeight = 1.8;
+            targetSpreadPenalty = 0.015;
+          }
+        }
+      }
+
+      const dist = dist3D(enemyEye, targetEye);
       let hasLOS = false;
-      if (playerAlive && dist < cfg.detectRange + 4) {
+      if (targetAlive && dist < cfg.detectRange + 4) {
         if (shouldRefreshEnemyLos(enemyIdx, this.simElapsedSec, e.lastLosCheckSec, 0.12)) {
           e.lastLosCheckSec = this.simElapsedSec;
           e.cachedHasLos =
-            physics.hasLineOfSight(enemyEye, playerEye) &&
-            !isRayBlockedBySmoke(enemyEye, playerEye);
+            physics.hasLineOfSight(enemyEye, targetEye) &&
+            !isRayBlockedBySmoke(enemyEye, targetEye);
         }
         hasLOS = e.cachedHasLos;
       } else {
@@ -1191,13 +1423,13 @@ export class EnemyManager {
 
       const stepOut = stepEnemyFSM(e.brain, {
         dt,
-        playerPos: player.position,
-        playerAlive,
+        playerPos: targetPos,
+        playerAlive: targetAlive,
         hasLineOfSight: hasLOS,
         allowRespawn: this.allowRespawn,
-        playerCrouching: player.isCrouching,
-        playerSprinting: player.isSprinting,
-        playerCloaked: player.isCloaked,
+        playerCrouching: targetCrouching,
+        playerSprinting: targetSprinting,
+        playerCloaked: targetCloaked,
         meleeHordeOnly: this.infectedHordeMode,
         canAcquireAttackToken: () => {
           if (this.activeAttackTokens < MAX_CONCURRENT_ATTACKERS) {
@@ -1364,17 +1596,34 @@ export class EnemyManager {
         e.rig.telegraphOrb.visible = false;
       }
 
-      if (stepOut.fireShot && playerAlive) {
+      if (stepOut.fireShot && targetAlive) {
         e.rig.recoilKick = 0.85;
+        const applyHit = (dmg: number) => {
+          if (targetId === 'local') {
+            if (!absorbIncomingDamage?.(dmg, e.brain.position)) {
+              player.takeDamage(dmg, e.brain.position, audio);
+            }
+          } else {
+            coopRemoteTargets?.onDamageRemotePlayer(targetId, dmg, e.brain.position);
+          }
+        };
+
         if (this.infectedHordeMode) {
           if (dist <= 3.1) {
-            const meleeDmg = Math.round(14 * this.currentDmgMult);
-            if (!absorbIncomingDamage?.(meleeDmg, e.brain.position)) {
-              player.takeDamage(meleeDmg, e.brain.position, audio);
-            }
+            applyHit(Math.round(14 * this.currentDmgMult));
           }
         } else {
-          this.fireEnemyShot(e, player, physics, audio, dist, absorbIncomingDamage);
+          this.fireEnemyShot(
+            e,
+            targetPos,
+            targetEye,
+            targetHeight,
+            targetSpreadPenalty,
+            physics,
+            audio,
+            dist,
+            applyHit,
+          );
         }
       }
     }
@@ -1382,22 +1631,23 @@ export class EnemyManager {
 
   private fireEnemyShot(
     e: ManagedEnemy,
-    player: PlayerController,
+    targetPos: Vec3Tuple,
+    targetEye: Vec3Tuple,
+    targetHeight: number,
+    spreadPenalty: number,
     physics: PhysicsWorld,
     audio: AudioEngine,
     dist: number,
-    absorbIncomingDamage?: (dmg: number, attackerPos?: Vec3Tuple) => boolean,
+    onHitTarget: (dmg: number) => void,
   ): void {
     const cfg = ARCHETYPE_CONFIGS[e.brain.archetype];
     e.lastFiredTime = performance.now() * 0.001;
     audio.playEnemyShot(dist);
 
     e.rig.muzzlePoint.getWorldPosition(this._muzzlePos);
-    const playerEye = player.getEyePosition();
-    this._targetPos.set(playerEye.x, playerEye.y - 0.25, playerEye.z);
+    this._targetPos.set(targetEye.x, targetEye.y - 0.25, targetEye.z);
 
-    const movePenalty = player.isSprinting ? 0.038 : player.horizontalSpeed > 2 ? 0.02 : 0;
-    const spread = cfg.spreadRad + movePenalty;
+    const spread = cfg.spreadRad + spreadPenalty;
     this._dir.subVectors(this._targetPos, this._muzzlePos).normalize();
     this._dir.x += (Math.random() - 0.5) * spread * 2;
     this._dir.y += (Math.random() - 0.5) * spread * 1.4;
@@ -1418,7 +1668,7 @@ export class EnemyManager {
     const worldHit = physics.castWorldRay(originTuple, dirTuple, dist + 6);
     const hitDist = worldHit ? worldHit.distance : dist + 6;
 
-    const p = player.position;
+    const p = targetPos;
     const playerRayHit = rayIntersectsAABB(
       originTuple.x,
       originTuple.y,
@@ -1430,7 +1680,7 @@ export class EnemyManager {
       p.y,
       p.z - 0.44,
       p.x + 0.44,
-      p.y + (player.isCrouching ? 1.15 : 1.8),
+      p.y + targetHeight,
       p.z + 0.44,
       hitDist,
     );
@@ -1438,9 +1688,7 @@ export class EnemyManager {
     let tracerEnd: THREE.Vector3;
     if (playerRayHit >= 0 && playerRayHit <= hitDist) {
       const dmg = Math.round(cfg.damagePerShot * this.currentDmgMult);
-      if (!absorbIncomingDamage?.(dmg, e.brain.position)) {
-        player.takeDamage(dmg, e.brain.position, audio);
-      }
+      onHitTarget(dmg);
       tracerEnd = this._muzzlePos.clone().addScaledVector(this._dir, playerRayHit);
     } else if (worldHit) {
       tracerEnd = new THREE.Vector3(worldHit.point.x, worldHit.point.y, worldHit.point.z);

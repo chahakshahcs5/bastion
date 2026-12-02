@@ -4,7 +4,91 @@ import type { InputSnapshot } from '../input/InputManager';
 import type { Vec3Tuple } from '../types/game';
 import { getAmmoPackPrice, saveProgression } from '../utils/EconomySystem';
 import { addAbilityCharge, computeStealthShotDamage } from '../utils/GameplayFeaturesLogic';
+import { dist3D } from '../utils/MathUtils';
 import { GADGET_ORDER, type EngineContext } from './EngineContext';
+
+function applyThrowableSplashDamage(
+  ctx: EngineContext,
+  pos: Vec3Tuple,
+  radius: number,
+  damage: number,
+  bossMult: number,
+  weaponId: string,
+  weaponName: string,
+  empMode = false,
+): void {
+  const mpMode = ctx.state.activeMpRoom?.mode;
+  const isPvp = mpMode === 'pvp';
+  const isNonHostCoop =
+    mpMode === 'coop' && ctx.state.activeMpRoom?.hostId !== ctx.mpClient.playerId;
+
+  if (isPvp) {
+    const rayStart: Vec3Tuple = { x: pos.x, y: pos.y + 0.35, z: pos.z };
+    for (const hit of ctx.remotePlayers.findPlayersInRadius(pos, radius)) {
+      const targetCenter: Vec3Tuple = {
+        x: hit.position.x,
+        y: hit.position.y + 1.0,
+        z: hit.position.z,
+      };
+      if (!ctx.physics.hasLineOfSight(rayStart, targetCenter)) continue;
+      ctx.mpClient.sendPvpHit({
+        targetId: hit.targetId,
+        weaponId,
+        weaponName,
+        distance: hit.distance,
+        pelletHits: 1,
+        isHeadshot: false,
+      });
+      ctx.weapon.triggerHitMarker('body');
+      ctx.audio.playHitMarker(false);
+    }
+    return;
+  }
+
+  if (isNonHostCoop) {
+    for (const n of ctx.enemies.findNearbyEnemies(null, pos, radius, 16)) {
+      const d = dist3D(pos, n.position);
+      const falloff = Math.max(0.25, 1 - d / Math.max(0.1, radius));
+      ctx.mpClient.sendCoopEvent({
+        kind: 'enemy_hit',
+        enemyId: n.id,
+        damage: Math.max(1, Math.round(damage * falloff)),
+        isHeadshot: false,
+        weaponId,
+        weaponName,
+      });
+      ctx.weapon.triggerHitMarker('body');
+    }
+    if (ctx.boss.isActive() && bossMult > 0) {
+      const dBoss = dist3D(pos, ctx.boss.getWorldPosition());
+      if (dBoss <= radius + 1.8) {
+        const falloff = Math.max(0.3, 1 - dBoss / Math.max(0.1, radius + 1.8));
+        ctx.mpClient.sendCoopEvent({
+          kind: 'boss_hit',
+          damage: Math.max(1, Math.round(damage * bossMult * falloff)),
+          weaponId,
+          weaponName,
+        });
+      }
+    }
+    return;
+  }
+
+  const results = ctx.enemies.damageEnemiesInRadius(
+    pos,
+    radius,
+    damage,
+    ctx.player.position,
+    empMode,
+  );
+  for (const r of results) {
+    if (r.killed) ctx.handleEnemyKilled(r, false, weaponName, false);
+  }
+  if (bossMult > 0) {
+    const bRes = ctx.boss.damageBossInRadius(pos, radius, damage * bossMult, ctx.vfx, ctx.audio);
+    if (bRes.hit) ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, weaponName);
+  }
+}
 
 export function stepWeaponAndGearCombat(
   ctx: EngineContext,
@@ -17,6 +101,9 @@ export function stepWeaponAndGearCombat(
   const settings = ctx.getSettings();
   const builtWorld = ctx.getBuiltWorld();
   const activeWeaponDef = ctx.weapon.getActiveDefinition();
+  const isPvp = state.activeMpRoom?.mode === 'pvp';
+  const isNonHostCoop =
+    state.activeMpRoom?.mode === 'coop' && state.activeMpRoom.hostId !== ctx.mpClient.playerId;
 
   const tpsMuzzleWorld =
     settings.cameraMode === 'tps'
@@ -27,7 +114,8 @@ export function stepWeaponAndGearCombat(
     ctx.interactive.isDrivingVehicle ||
     ctx.interactive.isMountedOnTurret ||
     ctx.nextWave.isDroneActive() ||
-    state.platingTimer > 0;
+    state.platingTimer > 0 ||
+    (state.activeMpRoom?.mode === 'coop' && ctx.player.health <= 0);
   const weaponInput = suppressFireForInteractive
     ? { ...inputSnap, fireHeld: false, fireJustPressed: false, meleeJustPressed: false }
     : inputSnap;
@@ -80,6 +168,9 @@ export function stepWeaponAndGearCombat(
     {
       raycastGenerators: (origin, dir, maxDist) =>
         ctx.tactical.raycastGenerators(origin, dir, maxDist),
+      raycastPvpTarget: isPvp
+        ? (origin, dir, maxDist) => ctx.remotePlayers.raycastPvpTarget(origin, dir, maxDist)
+        : undefined,
       evaluateAWallAmp: (origin, end) => ctx.tactical.evaluatePlayerShotAmp(origin, end),
       lockTargets,
     },
@@ -180,15 +271,54 @@ export function stepWeaponAndGearCombat(
         y: ctx.scratchCamDir.y,
         z: ctx.scratchCamDir.z,
       };
-      ctx.mpClient.sendPlayerFired(orig, dir);
-      if (state.activeMpRoom.mode === 'pvp') {
-        const hit = ctx.remotePlayers.checkPvpHit(orig, dir, activeWeaponDef.damage);
-        if (hit) {
-          ctx.mpClient.sendPvpHit(hit.targetId, hit.damage, hit.isHeadshot, activeWeaponDef.name);
-          ctx.weapon.triggerHitMarker(hit.isHeadshot ? 'head' : 'body');
-          ctx.audio.playHitMarker(hit.isHeadshot);
-        }
+      ctx.mpClient.sendPlayerFired(
+        orig,
+        dir,
+        shotOutcome.lastShotEndPoint ?? undefined,
+        activeWeaponDef.id,
+      );
+    }
+  }
+
+  if (isPvp && shotOutcome.pvpHits.length > 0) {
+    const grouped = new Map<
+      string,
+      {
+        targetId: string;
+        isMelee: boolean;
+        pelletHits: number;
+        isHeadshot: boolean;
+        minDist: number;
       }
+    >();
+    for (const h of shotOutcome.pvpHits) {
+      const key = `${h.targetId}:${h.isMelee ? 'm' : 'g'}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.pelletHits += 1;
+        existing.isHeadshot = existing.isHeadshot || h.isHeadshot;
+        existing.minDist = Math.min(existing.minDist, h.distance);
+      } else {
+        grouped.set(key, {
+          targetId: h.targetId,
+          isMelee: h.isMelee,
+          pelletHits: 1,
+          isHeadshot: h.isHeadshot,
+          minDist: h.distance,
+        });
+      }
+    }
+    for (const hit of grouped.values()) {
+      ctx.mpClient.sendPvpHit({
+        targetId: hit.targetId,
+        weaponId: hit.isMelee ? 'combat_knife' : activeWeaponDef.id,
+        weaponName: hit.isMelee ? 'Combat Knife' : activeWeaponDef.name,
+        distance: hit.minDist,
+        pelletHits: hit.pelletHits,
+        isHeadshot: hit.isHeadshot,
+      });
+      ctx.weapon.triggerHitMarker(hit.isHeadshot ? 'head' : 'body');
+      ctx.audio.playHitMarker(hit.isHeadshot);
     }
   }
 
@@ -207,65 +337,113 @@ export function stepWeaponAndGearCombat(
   if (shotOutcome.meleeTriggered) {
     state.lastCombatActivityTime = state.matchElapsed;
     if (takedownTarget) {
-      const dmgRes = ctx.enemies.damageEnemy(
-        takedownTarget.id,
-        999,
-        ctx.player.position,
-        shotOutcome.shotDir ?? undefined,
-        12.0,
-      );
-      ctx.weaponStats.recordHit('combat_knife', 'STEALTH TAKEDOWN', 999, true, dmgRes.killed);
-      ctx.player.addTrauma(0.28);
-      if (dmgRes.killed) {
-        state.meleeKillsRun++;
-        ctx.awardCredits(75);
-        ctx.showPickupNotice('SILENT REAR TAKEDOWN! (+$75 CR)');
-        ctx.handleEnemyKilled(dmgRes, true, 'Stealth Takedown', false);
+      if (isNonHostCoop) {
+        ctx.mpClient.sendCoopEvent({
+          kind: 'enemy_hit',
+          enemyId: takedownTarget.id,
+          damage: 999,
+          isHeadshot: true,
+          weaponId: 'combat_knife',
+          weaponName: 'Stealth Takedown',
+          impulseDir: shotOutcome.shotDir ?? undefined,
+        });
+        ctx.weapon.triggerHitMarker('kill');
+        ctx.audio.playHitMarker(true);
+        ctx.player.addTrauma(0.28);
+      } else {
+        const dmgRes = ctx.enemies.damageEnemy(
+          takedownTarget.id,
+          999,
+          ctx.player.position,
+          shotOutcome.shotDir ?? undefined,
+          12.0,
+        );
+        ctx.weaponStats.recordHit('combat_knife', 'STEALTH TAKEDOWN', 999, true, dmgRes.killed);
+        ctx.player.addTrauma(0.28);
+        if (dmgRes.killed) {
+          state.meleeKillsRun++;
+          ctx.awardCredits(75);
+          ctx.showPickupNotice('SILENT REAR TAKEDOWN! (+$75 CR)');
+          ctx.handleEnemyKilled(dmgRes, true, 'Stealth Takedown', false);
+        }
       }
     } else if (shotOutcome.meleeHitBoss) {
       const dmg = Math.round(120 * oneHitMult);
-      const bRes = ctx.boss.damageBoss(dmg, ctx.vfx, ctx.audio);
-      ctx.weapon.triggerHitMarker('head');
-      ctx.audio.playHitMarker(true);
-      ctx.weaponStats.recordHit('combat_knife', 'COMBAT KNIFE', dmg, false, bRes.killed);
-      ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'Combat Knife', bRes.shatteredPlateLabel);
-    } else if (shotOutcome.meleeHitEnemyId) {
-      const dmg = Math.round(95 * oneHitMult);
-      const dmgRes = ctx.enemies.damageEnemy(
-        shotOutcome.meleeHitEnemyId,
-        dmg,
-        ctx.player.position,
-        shotOutcome.shotDir ?? undefined,
-        9.5,
-      );
-      ctx.weaponStats.recordHit('combat_knife', 'COMBAT KNIFE', dmg, false, dmgRes.killed);
-      if (state.bootCamp.active) {
-        state.bootCamp.steps.hitTarget = true;
-        ctx.checkBootCampCompletion();
-      }
-      if (state.worldId === 'target_range') {
-        ctx.rangeDps.recordHit(dmg, false);
+      if (isNonHostCoop) {
+        ctx.mpClient.sendCoopEvent({
+          kind: 'boss_hit',
+          damage: dmg,
+          weaponId: 'combat_knife',
+          weaponName: 'Combat Knife',
+        });
         ctx.weapon.triggerHitMarker('head');
         ctx.audio.playHitMarker(true);
-      } else if (dmgRes.killed) {
-        state.meleeKillsRun++;
-        ctx.handleEnemyKilled(dmgRes, false, 'Combat Knife', false);
       } else {
+        const bRes = ctx.boss.damageBoss(dmg, ctx.vfx, ctx.audio);
+        ctx.weapon.triggerHitMarker('head');
+        ctx.audio.playHitMarker(true);
+        ctx.weaponStats.recordHit('combat_knife', 'COMBAT KNIFE', dmg, false, bRes.killed);
+        ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'Combat Knife', bRes.shatteredPlateLabel);
+      }
+    } else if (shotOutcome.meleeHitEnemyId) {
+      const dmg = Math.round(95 * oneHitMult);
+      if (isNonHostCoop) {
+        ctx.mpClient.sendCoopEvent({
+          kind: 'enemy_hit',
+          enemyId: shotOutcome.meleeHitEnemyId,
+          damage: dmg,
+          isHeadshot: false,
+          weaponId: 'combat_knife',
+          weaponName: 'Combat Knife',
+          impulseDir: shotOutcome.shotDir ?? undefined,
+        });
         ctx.weapon.triggerHitMarker('body');
         ctx.audio.playHitMarker(false);
+      } else {
+        const dmgRes = ctx.enemies.damageEnemy(
+          shotOutcome.meleeHitEnemyId,
+          dmg,
+          ctx.player.position,
+          shotOutcome.shotDir ?? undefined,
+          9.5,
+        );
+        ctx.weaponStats.recordHit('combat_knife', 'COMBAT KNIFE', dmg, false, dmgRes.killed);
+        if (state.bootCamp.active) {
+          state.bootCamp.steps.hitTarget = true;
+          ctx.checkBootCampCompletion();
+        }
+        if (state.worldId === 'target_range') {
+          ctx.rangeDps.recordHit(dmg, false);
+          ctx.weapon.triggerHitMarker('head');
+          ctx.audio.playHitMarker(true);
+        } else if (dmgRes.killed) {
+          state.meleeKillsRun++;
+          ctx.handleEnemyKilled(dmgRes, false, 'Combat Knife', false);
+        } else {
+          ctx.weapon.triggerHitMarker('body');
+          ctx.audio.playHitMarker(false);
+        }
       }
     } else if (shotOutcome.meleeHitDestructibleId) {
-      const dRes = ctx.destructibles.damageDestructible(
-        shotOutcome.meleeHitDestructibleId,
-        80,
-        ctx.physics,
-        ctx.audio,
-      );
-      if (dRes?.broken) {
-        state.destructiblesBrokenRun++;
-        ctx.showPickupNotice(
-          dRes.kind === 'glass' ? 'GLASS PANEL SHATTERED' : 'COVER CRATE BREACHED',
+      if (isNonHostCoop) {
+        ctx.mpClient.sendCoopEvent({
+          kind: 'destructible_hit',
+          destructibleId: shotOutcome.meleeHitDestructibleId,
+          damage: 80,
+        });
+      } else {
+        const dRes = ctx.destructibles.damageDestructible(
+          shotOutcome.meleeHitDestructibleId,
+          80,
+          ctx.physics,
+          ctx.audio,
         );
+        if (dRes?.broken) {
+          state.destructiblesBrokenRun++;
+          ctx.showPickupNotice(
+            dRes.kind === 'glass' ? 'GLASS PANEL SHATTERED' : 'COVER CRATE BREACHED',
+          );
+        }
       }
     }
   }
@@ -273,32 +451,51 @@ export function stepWeaponAndGearCombat(
   // Gun Hit on Boss
   if (shotOutcome.hitBossDamage > 0) {
     const scaledBossDmg = Math.round(shotOutcome.hitBossDamage * oneHitMult);
-    const bRes = ctx.boss.damageBoss(
-      scaledBossDmg,
-      ctx.vfx,
-      ctx.audio,
-      shotOutcome.hitBossPlateId ?? undefined,
-    );
     state.abilityRuntime = addAbilityCharge(
       state.abilityRuntime,
       7,
       state.gauntletMods.abilityChargeMult,
     );
-    ctx.weaponStats.recordHit(
-      activeWeaponDef.id,
-      activeWeaponDef.name,
-      scaledBossDmg,
-      shotOutcome.hitBossHeadshot,
-      bRes.killed,
-    );
-    ctx.weapon.triggerHitMarker(shotOutcome.hitBossHeadshot ? 'head' : 'body');
-    ctx.audio.playHitMarker(shotOutcome.hitBossHeadshot);
-    ctx.handleBossDamageResult(
-      bRes.killed,
-      bRes.enteredPhase2,
-      activeWeaponDef.name,
-      bRes.shatteredPlateLabel,
-    );
+    if (isNonHostCoop) {
+      ctx.mpClient.sendCoopEvent({
+        kind: 'boss_hit',
+        damage: scaledBossDmg,
+        plateId: shotOutcome.hitBossPlateId ?? undefined,
+        weaponId: activeWeaponDef.id,
+        weaponName: activeWeaponDef.name,
+      });
+      ctx.weaponStats.recordHit(
+        activeWeaponDef.id,
+        activeWeaponDef.name,
+        scaledBossDmg,
+        shotOutcome.hitBossHeadshot,
+        false,
+      );
+      ctx.weapon.triggerHitMarker(shotOutcome.hitBossHeadshot ? 'head' : 'body');
+      ctx.audio.playHitMarker(shotOutcome.hitBossHeadshot);
+    } else {
+      const bRes = ctx.boss.damageBoss(
+        scaledBossDmg,
+        ctx.vfx,
+        ctx.audio,
+        shotOutcome.hitBossPlateId ?? undefined,
+      );
+      ctx.weaponStats.recordHit(
+        activeWeaponDef.id,
+        activeWeaponDef.name,
+        scaledBossDmg,
+        shotOutcome.hitBossHeadshot,
+        bRes.killed,
+      );
+      ctx.weapon.triggerHitMarker(shotOutcome.hitBossHeadshot ? 'head' : 'body');
+      ctx.audio.playHitMarker(shotOutcome.hitBossHeadshot);
+      ctx.handleBossDamageResult(
+        bRes.killed,
+        bRes.enteredPhase2,
+        activeWeaponDef.name,
+        bRes.shatteredPlateLabel,
+      );
+    }
   }
 
   // Gun Hit on Regular Enemy
@@ -321,158 +518,192 @@ export function stepWeaponAndGearCombat(
       const finalDmg = Math.round(stealthCalc.damage * oneHitMult);
       const knockback =
         activeWeaponDef.category === 'shotgun' || activeWeaponDef.category === 'sniper' ? 9.0 : 5.4;
-      const dmgRes = ctx.enemies.damageEnemy(
-        shotOutcome.hitEnemyId,
-        finalDmg,
-        ctx.player.position,
-        shotOutcome.shotDir ?? undefined,
-        knockback,
-      );
-      state.abilityRuntime = addAbilityCharge(
-        state.abilityRuntime,
-        5,
-        state.gauntletMods.abilityChargeMult,
-      );
-
-      if (
-        (state.gauntletMods.cryoSlowSec > 0 || shotOutcome.overclockElement === 'cryo') &&
-        !dmgRes.killed
-      ) {
-        ctx.enemies.slowEnemyById(
-          shotOutcome.hitEnemyId,
-          Math.max(
-            state.gauntletMods.cryoSlowSec,
-            shotOutcome.overclockElement === 'cryo' ? 3.2 : 0,
-          ),
+      if (isNonHostCoop) {
+        ctx.mpClient.sendCoopEvent({
+          kind: 'enemy_hit',
+          enemyId: shotOutcome.hitEnemyId,
+          damage: finalDmg,
+          isHeadshot: shotOutcome.hitIsHeadshot,
+          weaponId: activeWeaponDef.id,
+          weaponName: activeWeaponDef.name,
+          impulseDir: shotOutcome.shotDir ?? undefined,
+        });
+        state.abilityRuntime = addAbilityCharge(
+          state.abilityRuntime,
+          5,
+          state.gauntletMods.abilityChargeMult,
         );
-      }
-      if (shotOutcome.overclockElement === 'incendiary' && !dmgRes.killed) {
-        const burnDmg = Math.max(10, Math.round(finalDmg * 0.25));
-        const burnRes = ctx.enemies.damageEnemy(shotOutcome.hitEnemyId, burnDmg, ctx.player.position);
-        if (burnRes.killed) {
-          ctx.handleEnemyKilled(
-            burnRes,
-            false,
-            `${activeWeaponDef.name} (Incendiary)`,
-            false,
-            activeWeaponDef.id,
+        ctx.weaponStats.recordHit(
+          activeWeaponDef.id,
+          activeWeaponDef.name,
+          finalDmg,
+          shotOutcome.hitIsHeadshot,
+          false,
+        );
+        ctx.weapon.triggerHitMarker(shotOutcome.hitIsHeadshot ? 'head' : 'body');
+        ctx.audio.playHitMarker(shotOutcome.hitIsHeadshot);
+      } else {
+        const dmgRes = ctx.enemies.damageEnemy(
+          shotOutcome.hitEnemyId,
+          finalDmg,
+          ctx.player.position,
+          shotOutcome.shotDir ?? undefined,
+          knockback,
+        );
+        state.abilityRuntime = addAbilityCharge(
+          state.abilityRuntime,
+          5,
+          state.gauntletMods.abilityChargeMult,
+        );
+
+        if (
+          (state.gauntletMods.cryoSlowSec > 0 || shotOutcome.overclockElement === 'cryo') &&
+          !dmgRes.killed
+        ) {
+          ctx.enemies.slowEnemyById(
+            shotOutcome.hitEnemyId,
+            Math.max(
+              state.gauntletMods.cryoSlowSec,
+              shotOutcome.overclockElement === 'cryo' ? 3.2 : 0,
+            ),
           );
         }
-      }
-      if (shotOutcome.overclockElement === 'shock' && state.worldId !== 'target_range') {
-        const shockTargets = ctx.enemies.findNearbyEnemies(
-          shotOutcome.hitEnemyId,
-          dmgRes.position,
-          9.5,
-          1,
-        );
-        for (const st of shockTargets) {
-          ctx.vfx.spawnRailTrail(dmgRes.position, st.position, 0xa855f7, 0.04);
-          const sRes = ctx.enemies.damageEnemy(st.id, 28, ctx.player.position);
-          if (sRes.killed) {
+        if (shotOutcome.overclockElement === 'incendiary' && !dmgRes.killed) {
+          const burnDmg = Math.max(10, Math.round(finalDmg * 0.25));
+          const burnRes = ctx.enemies.damageEnemy(shotOutcome.hitEnemyId, burnDmg, ctx.player.position);
+          if (burnRes.killed) {
             ctx.handleEnemyKilled(
-              sRes,
+              burnRes,
               false,
-              `${activeWeaponDef.name} (Shock Arc)`,
+              `${activeWeaponDef.name} (Incendiary)`,
               false,
               activeWeaponDef.id,
             );
           }
         }
-      }
-
-      if (state.gauntletMods.ricochetDamagePct > 0 && state.worldId !== 'target_range') {
-        const bounceTargets = ctx.enemies.findNearbyEnemies(
-          shotOutcome.hitEnemyId,
-          dmgRes.position,
-          11.0,
-          1,
-        );
-        for (const bt of bounceTargets) {
-          ctx.vfx.spawnRailTrail(dmgRes.position, bt.position, 0xfacc15, 0.025);
-          const bounceRes = ctx.enemies.damageEnemy(
-            bt.id,
-            Math.round(finalDmg * state.gauntletMods.ricochetDamagePct),
-            ctx.player.position,
+        if (shotOutcome.overclockElement === 'shock' && state.worldId !== 'target_range') {
+          const shockTargets = ctx.enemies.findNearbyEnemies(
+            shotOutcome.hitEnemyId,
+            dmgRes.position,
+            9.5,
+            1,
           );
-          if (bounceRes.killed) {
-            ctx.handleEnemyKilled(bounceRes, false, 'Ricochet Round', false);
+          for (const st of shockTargets) {
+            ctx.vfx.spawnRailTrail(dmgRes.position, st.position, 0xa855f7, 0.04);
+            const sRes = ctx.enemies.damageEnemy(st.id, 28, ctx.player.position);
+            if (sRes.killed) {
+              ctx.handleEnemyKilled(
+                sRes,
+                false,
+                `${activeWeaponDef.name} (Shock Arc)`,
+                false,
+                activeWeaponDef.id,
+              );
+            }
           }
         }
-      }
 
-      if (
-        state.gauntletMods.chainLightningDamage > 0 &&
-        shotOutcome.hitIsHeadshot &&
-        state.worldId !== 'target_range'
-      ) {
-        const arcTargets = ctx.enemies.findNearbyEnemies(
-          shotOutcome.hitEnemyId,
-          dmgRes.position,
-          10.5,
-          2,
-        );
-        for (const at of arcTargets) {
-          ctx.vfx.spawnRailTrail(dmgRes.position, at.position, 0x38bdf8, 0.045);
-          const arcRes = ctx.enemies.damageEnemy(
-            at.id,
-            state.gauntletMods.chainLightningDamage,
-            ctx.player.position,
+        if (state.gauntletMods.ricochetDamagePct > 0 && state.worldId !== 'target_range') {
+          const bounceTargets = ctx.enemies.findNearbyEnemies(
+            shotOutcome.hitEnemyId,
+            dmgRes.position,
+            11.0,
+            1,
           );
-          if (arcRes.killed) {
-            ctx.handleEnemyKilled(arcRes, false, 'Chain Lightning', false);
+          for (const bt of bounceTargets) {
+            ctx.vfx.spawnRailTrail(dmgRes.position, bt.position, 0xfacc15, 0.025);
+            const bounceRes = ctx.enemies.damageEnemy(
+              bt.id,
+              Math.round(finalDmg * state.gauntletMods.ricochetDamagePct),
+              ctx.player.position,
+            );
+            if (bounceRes.killed) {
+              ctx.handleEnemyKilled(bounceRes, false, 'Ricochet Round', false);
+            }
           }
         }
-      }
 
-      ctx.weaponStats.recordHit(
-        activeWeaponDef.id,
-        activeWeaponDef.name,
-        finalDmg,
-        shotOutcome.hitIsHeadshot,
-        dmgRes.killed,
-      );
-      if (state.bootCamp.active) {
-        state.bootCamp.steps.hitTarget = true;
-        ctx.checkBootCampCompletion();
-      }
-
-      if (state.worldId === 'target_range') {
-        ctx.rangeDps.recordHit(finalDmg, shotOutcome.hitIsHeadshot);
-        ctx.weapon.triggerHitMarker(shotOutcome.hitIsHeadshot ? 'head' : 'body');
-        ctx.audio.playHitMarker(shotOutcome.hitIsHeadshot);
-      } else if (dmgRes.killed) {
-        if (stealthCalc.isStealthBonus) {
-          ctx.showPickupNotice('STEALTH CRIT ELIMINATION!');
-        } else if (shotOutcome.penetratedCover) {
-          ctx.showPickupNotice('WALLBANG PENETRATION KILL!');
+        if (
+          state.gauntletMods.chainLightningDamage > 0 &&
+          shotOutcome.hitIsHeadshot &&
+          state.worldId !== 'target_range'
+        ) {
+          const arcTargets = ctx.enemies.findNearbyEnemies(
+            shotOutcome.hitEnemyId,
+            dmgRes.position,
+            10.5,
+            2,
+          );
+          for (const at of arcTargets) {
+            ctx.vfx.spawnRailTrail(dmgRes.position, at.position, 0x38bdf8, 0.045);
+            const arcRes = ctx.enemies.damageEnemy(
+              at.id,
+              state.gauntletMods.chainLightningDamage,
+              ctx.player.position,
+            );
+            if (arcRes.killed) {
+              ctx.handleEnemyKilled(arcRes, false, 'Chain Lightning', false);
+            }
+          }
         }
-        ctx.handleEnemyKilled(
-          dmgRes,
-          shotOutcome.hitIsHeadshot,
-          activeWeaponDef.name,
-          false,
+
+        ctx.weaponStats.recordHit(
           activeWeaponDef.id,
+          activeWeaponDef.name,
+          finalDmg,
+          shotOutcome.hitIsHeadshot,
+          dmgRes.killed,
         );
-      } else {
-        ctx.weapon.triggerHitMarker(shotOutcome.hitIsHeadshot ? 'head' : 'body');
-        ctx.audio.playHitMarker(shotOutcome.hitIsHeadshot);
+        if (state.bootCamp.active) {
+          state.bootCamp.steps.hitTarget = true;
+          ctx.checkBootCampCompletion();
+        }
+
+        if (state.worldId === 'target_range') {
+          ctx.rangeDps.recordHit(finalDmg, shotOutcome.hitIsHeadshot);
+          ctx.weapon.triggerHitMarker(shotOutcome.hitIsHeadshot ? 'head' : 'body');
+          ctx.audio.playHitMarker(shotOutcome.hitIsHeadshot);
+        } else if (dmgRes.killed) {
+          if (stealthCalc.isStealthBonus) {
+            ctx.showPickupNotice('STEALTH CRIT ELIMINATION!');
+          } else if (shotOutcome.penetratedCover) {
+            ctx.showPickupNotice('WALLBANG PENETRATION KILL!');
+          }
+          ctx.handleEnemyKilled(
+            dmgRes,
+            shotOutcome.hitIsHeadshot,
+            activeWeaponDef.name,
+            false,
+            activeWeaponDef.id,
+          );
+        } else {
+          ctx.weapon.triggerHitMarker(shotOutcome.hitIsHeadshot ? 'head' : 'body');
+          ctx.audio.playHitMarker(shotOutcome.hitIsHeadshot);
+        }
       }
     }
   }
 
   if (shotOutcome.hitDestructibleId && shotOutcome.hitDestructibleDamage > 0) {
-    const dRes = ctx.destructibles.damageDestructible(
-      shotOutcome.hitDestructibleId,
-      shotOutcome.hitDestructibleDamage,
-      ctx.physics,
-      ctx.audio,
-    );
-    if (dRes?.broken) {
-      state.destructiblesBrokenRun++;
-      ctx.showPickupNotice(
-        dRes.kind === 'glass' ? 'TEMPERED GLASS SHATTERED' : 'WOODEN CRATE DESTROYED',
+    if (isNonHostCoop) {
+      ctx.mpClient.sendCoopEvent({
+        kind: 'destructible_hit',
+        destructibleId: shotOutcome.hitDestructibleId,
+        damage: shotOutcome.hitDestructibleDamage,
+      });
+    } else {
+      const dRes = ctx.destructibles.damageDestructible(
+        shotOutcome.hitDestructibleId,
+        shotOutcome.hitDestructibleDamage,
+        ctx.physics,
+        ctx.audio,
       );
+      if (dRes?.broken) {
+        state.destructiblesBrokenRun++;
+        ctx.showPickupNotice(
+          dRes.kind === 'glass' ? 'TEMPERED GLASS SHATTERED' : 'WOODEN CRATE DESTROYED',
+        );
+      }
     }
   }
 
@@ -523,6 +754,7 @@ export function stepWeaponAndGearCombat(
     ctx.vfx,
     ctx.audio,
     (label, bountyCredits, scoreValue, pos) => {
+      if (isNonHostCoop) return;
       state.gadgetKillsRun++;
       ctx.handleEnemyKilled(
         {
@@ -540,9 +772,11 @@ export function stepWeaponAndGearCombat(
       );
     },
     (killed, enteredPhase2) => {
+      if (isNonHostCoop) return;
       ctx.handleBossDamageResult(killed, enteredPhase2, 'Tactical Support');
     },
     (brokenCount) => {
+      if (isNonHostCoop) return;
       state.destructiblesBrokenRun += brokenCount;
     },
   );
@@ -595,58 +829,40 @@ export function stepWeaponAndGearCombat(
     onFragExplode: (pos, radius, damage) => {
       ctx.player.addTrauma(0.55);
       ctx.input.rumble(180, 0.5, 0.8);
-      ctx.applyRadialExplosion(pos, radius, damage, 'Frag Explosive');
+      ctx.applyRadialExplosion(pos, radius, damage, 'Frag Explosive', 'frag');
     },
     onFlashDetonate: (pos, radius, damage) => {
       ctx.player.addTrauma(0.28);
-      const stunned = ctx.enemies.stunEnemiesInRadius(pos, radius, 3.6);
-      if (stunned > 0) {
-        ctx.showPickupNotice(`FLASHBANG STUNNED ${stunned} HOSTILE${stunned > 1 ? 'S' : ''}`);
+      if (!isPvp && !isNonHostCoop) {
+        const stunned = ctx.enemies.stunEnemiesInRadius(pos, radius, 3.6);
+        if (stunned > 0) {
+          ctx.showPickupNotice(`FLASHBANG STUNNED ${stunned} HOSTILE${stunned > 1 ? 'S' : ''}`);
+        }
       }
-      const results = ctx.enemies.damageEnemiesInRadius(pos, radius, damage, ctx.player.position);
-      for (const r of results) {
-        if (r.killed) ctx.handleEnemyKilled(r, false, 'M84 Flashbang', false);
-      }
+      applyThrowableSplashDamage(ctx, pos, radius, damage, 0, 'flash', 'M84 Flashbang');
     },
     onThermiteTick: (pos, radius, damage) => {
-      const results = ctx.enemies.damageEnemiesInRadius(pos, radius, damage, ctx.player.position);
-      for (const r of results) {
-        if (r.killed) ctx.handleEnemyKilled(r, false, 'TH3 Thermite', false);
-      }
-      const bRes = ctx.boss.damageBossInRadius(pos, radius, damage, ctx.vfx, ctx.audio);
-      if (bRes.hit) ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'TH3 Thermite');
+      applyThrowableSplashDamage(ctx, pos, radius, damage, 1.0, 'thermite', 'TH3 Thermite');
     },
     onCryoFreeze: (pos, radius, damage) => {
-      const slowed = ctx.enemies.slowEnemiesInRadius(pos, radius, 5.5);
-      if (slowed > 0) {
-        ctx.showPickupNotice(`CRYO CELL FROZE ${slowed} HOSTILE${slowed > 1 ? 'S' : ''}`);
+      if (!isPvp && !isNonHostCoop) {
+        const slowed = ctx.enemies.slowEnemiesInRadius(pos, radius, 5.5);
+        if (slowed > 0) {
+          ctx.showPickupNotice(`CRYO CELL FROZE ${slowed} HOSTILE${slowed > 1 ? 'S' : ''}`);
+        }
       }
-      const results = ctx.enemies.damageEnemiesInRadius(pos, radius, damage, ctx.player.position);
-      for (const r of results) {
-        if (r.killed) ctx.handleEnemyKilled(r, false, 'Cryo Cell', false);
-      }
-      const bRes = ctx.boss.damageBossInRadius(pos, radius, damage, ctx.vfx, ctx.audio);
-      if (bRes.hit) ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'Cryo Cell');
+      applyThrowableSplashDamage(ctx, pos, radius, damage, 1.0, 'cryo', 'Cryo Cell');
     },
     onEmpDetonate: (pos, radius, damage) => {
       ctx.player.addTrauma(0.32);
       ctx.input.rumble(150, 0.65, 0.5);
-      const stunned = ctx.enemies.stunEnemiesInRadius(pos, radius, 4.5);
-      if (stunned > 0) {
-        ctx.showPickupNotice(`EMP DISRUPTED ${stunned} HOSTILE${stunned > 1 ? 'S' : ''}`);
+      if (!isPvp && !isNonHostCoop) {
+        const stunned = ctx.enemies.stunEnemiesInRadius(pos, radius, 4.5);
+        if (stunned > 0) {
+          ctx.showPickupNotice(`EMP DISRUPTED ${stunned} HOSTILE${stunned > 1 ? 'S' : ''}`);
+        }
       }
-      const results = ctx.enemies.damageEnemiesInRadius(
-        pos,
-        radius,
-        damage,
-        ctx.player.position,
-        true,
-      );
-      for (const r of results) {
-        if (r.killed) ctx.handleEnemyKilled(r, false, 'EMP Disruptor', false);
-      }
-      const bRes = ctx.boss.damageBossInRadius(pos, radius, damage * 2.0, ctx.vfx, ctx.audio);
-      if (bRes.hit) ctx.handleBossDamageResult(bRes.killed, bRes.enteredPhase2, 'EMP Disruptor');
+      applyThrowableSplashDamage(ctx, pos, radius, damage, 2.0, 'emp', 'EMP Disruptor', true);
     },
     onSensorPulse: () => {
       ctx.gadgets.uavTimer = Math.max(ctx.gadgets.uavTimer, 4.5);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getMultiplayerSpawnPoint, PVP_TARGET_KILLS } from '@bastion/shared';
 import { getBiomeBossDefinition } from '../data/OperatorAbilities';
 import { computeMutatorMultiplier, hasPerk } from '../data/PerksAndMutators';
 import { getPlayerModelById } from '../data/PlayerModels';
@@ -157,6 +158,16 @@ export function resetBarrels(ctx: EngineContext): void {
 
 export function spawnEnemiesForCurrentWave(ctx: EngineContext): void {
   const { state } = ctx;
+  const mpRoom = state.activeMpRoom;
+  if (mpRoom?.mode === 'pvp') {
+    ctx.enemies.clearAllEnemies();
+    return;
+  }
+  if (mpRoom?.mode === 'coop' && mpRoom.hostId !== ctx.mpClient.playerId) {
+    ctx.enemies.clearAllEnemies();
+    return;
+  }
+
   const builtWorld = ctx.getBuiltWorld();
   const tier = getLevelTier(state.levelNumber);
   const routeMap = new Map(builtWorld.patrolRoutes.map((r) => [r.id, r]));
@@ -321,7 +332,9 @@ export function startNewMatch(
   state.activeSoundCues = [];
   ctx.rangeDps.reset();
 
-  if (state.modeId === 'gun_game') {
+  if (state.activeMpRoom?.mode === 'pvp') {
+    state.targetKills = state.activeMpRoom.targetPvpKills ?? PVP_TARGET_KILLS;
+  } else if (state.modeId === 'gun_game') {
     state.targetKills = GUN_GAME_LADDER.length * 2;
   } else if (state.modeId === 'last_standing') {
     state.targetKills = 10;
@@ -330,10 +343,29 @@ export function startNewMatch(
   } else {
     state.targetKills = tier.targetKills;
   }
+  state.mpEndStandings = undefined;
+
+  let initialSpawnPos = builtWorld.playerSpawn.position;
+  let initialSpawnYaw = builtWorld.playerSpawn.yaw;
+  if (state.activeMpRoom) {
+    const mpMe = state.activeMpRoom.players.find((p) => p.id === ctx.mpClient.playerId);
+    const mpIdx = Math.max(
+      0,
+      state.activeMpRoom.players.findIndex((p) => p.id === ctx.mpClient.playerId),
+    );
+    const fallback = getMultiplayerSpawnPoint(state.activeMpRoom.mode, mpIdx);
+    const candidatePos = mpMe?.position ? { ...mpMe.position } : fallback.position;
+    initialSpawnPos = {
+      x: candidatePos.x,
+      y: ctx.physics.sampleGroundHeight(candidatePos.x, candidatePos.z, candidatePos.y),
+      z: candidatePos.z,
+    };
+    initialSpawnYaw = mpMe?.yaw ?? fallback.yaw;
+  }
 
   ctx.player.setModifiers(progression.equippedPerks, state.activeMutators);
   ctx.player.setLevelGravity(isRange ? 1.0 : (tier.gravityMult ?? 1.0));
-  ctx.player.reset(builtWorld.playerSpawn.position, builtWorld.playerSpawn.yaw, ctx.physics, op);
+  ctx.player.reset(initialSpawnPos, initialSpawnYaw, ctx.physics, op);
 
   ctx.weapon.setOperator(op);
   ctx.weapon.setWeaponConfigs(progression.weaponConfigs);
@@ -385,7 +417,10 @@ export function startNewMatch(
   state.finalKillcamCompleted = false;
   state.lastKillInfo = { victimName: 'Hostile', weaponName: 'Rifle', isHeadshot: false };
 
-  ctx.squadAllies.reset(builtWorld.playerSpawn.position, !isRange && state.modeId !== 'last_standing');
+  ctx.squadAllies.reset(
+    initialSpawnPos,
+    !isRange && !state.activeMpRoom && state.modeId !== 'last_standing',
+  );
   ctx.scorestreaks.reset();
   ctx.nextWave.reset(!isRange && state.modeId === 'last_standing');
 
@@ -516,20 +551,22 @@ export function finishMatch(ctx: EngineContext, outcome: 'victory' | 'defeat'): 
     state.score += 500 + Math.round(ctx.player.health * 5);
     ctx.awardCredits(Math.round(tier.creditBonus * mutatorMultiplier * prestigeMult * perkXpMult));
 
-    let prog = ctx.getProgression();
-    const starRec = recordLevelStars(prog, state.levelNumber, starEval.stars);
-    if (starRec.improved) {
-      prog = starRec.next;
-      newStarBonusCredits = starRec.bonusCredits;
-      state.creditsEarnedRun += newStarBonusCredits;
-    }
+    if (!state.activeMpRoom || state.activeMpRoom.mode !== 'pvp') {
+      let prog = ctx.getProgression();
+      const starRec = recordLevelStars(prog, state.levelNumber, starEval.stars);
+      if (starRec.improved) {
+        prog = starRec.next;
+        newStarBonusCredits = starRec.bonusCredits;
+        state.creditsEarnedRun += newStarBonusCredits;
+      }
 
-    const nextHighest = advanceHighestUnlockedLevel(state.levelNumber, prog.highestLevel);
-    if (nextHighest !== prog.highestLevel || starRec.improved) {
-      prog = { ...prog, highestLevel: nextHighest };
-      ctx.setProgression(prog);
-      saveProgression(prog);
-      ctx.callbacks.onProgressionSync({ ...prog });
+      const nextHighest = advanceHighestUnlockedLevel(state.levelNumber, prog.highestLevel);
+      if (nextHighest !== prog.highestLevel || starRec.improved) {
+        prog = { ...prog, highestLevel: nextHighest };
+        ctx.setProgression(prog);
+        saveProgression(prog);
+        ctx.callbacks.onProgressionSync({ ...prog });
+      }
     }
     ctx.audio.playVictory();
   } else {
@@ -567,6 +604,19 @@ export function finishMatch(ctx: EngineContext, outcome: 'victory' | 'defeat'): 
   saveProgression(finalProg);
   ctx.callbacks.onProgressionSync({ ...finalProg });
 
+  const mpStandings =
+    state.mpEndStandings ??
+    (state.activeMpRoom
+      ? [...state.activeMpRoom.players]
+          .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+          .map((p) => ({
+            playerId: p.id,
+            callsign: p.callsign,
+            kills: p.kills,
+            deaths: p.deaths,
+          }))
+      : undefined);
+
   const stats: RunStats = {
     outcome,
     modeId: state.modeId,
@@ -592,6 +642,8 @@ export function finishMatch(ctx: EngineContext, outcome: 'victory' | 'defeat'): 
     weaponStats: ctx.weaponStats.finalize(),
     mutatorMultiplier,
     prestigeBonusPct: prestigeLevel * 15,
+    mpMode: state.activeMpRoom?.mode,
+    mpStandings,
   };
 
   ctx.setState(outcome);

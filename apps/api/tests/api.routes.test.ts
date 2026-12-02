@@ -164,4 +164,129 @@ describe('HTTP API routes & WebSocket gateway', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('handles WS late-join match_started, room switching broadcast, and session reconnect', async () => {
+    const { app, roomManager } = createTestServerApp(true);
+    const server = http.createServer(app);
+    const gateway = attachMultiplayerGateway(server, roomManager);
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const wsUrl = `ws://127.0.0.1:${address.port}/ws`;
+
+    const connectWs = () =>
+      new Promise<{
+        ws: WebSocket;
+        welcome: { playerId: string; reconnectToken: string };
+        queue: Array<Record<string, unknown>>;
+        nextMessage: (predicate: (m: Record<string, unknown>) => boolean) => Promise<Record<string, unknown>>;
+      }>((resolve, reject) => {
+        const ws = new WebSocket(wsUrl);
+        const queue: Array<Record<string, unknown>> = [];
+        const waiters: Array<{
+          pred: (m: Record<string, unknown>) => boolean;
+          resolve: (m: Record<string, unknown>) => void;
+        }> = [];
+        const nextMessage = (pred: (m: Record<string, unknown>) => boolean) => {
+          const existingIdx = queue.findIndex(pred);
+          if (existingIdx >= 0) {
+            const [item] = queue.splice(existingIdx, 1);
+            return Promise.resolve(item);
+          }
+          return new Promise<Record<string, unknown>>((res) => {
+            waiters.push({ pred, resolve: res });
+          });
+        };
+        ws.on('error', reject);
+        ws.on('message', (raw) => {
+          const parsed = JSON.parse(String(raw)) as Record<string, unknown>;
+          if (parsed.type === 'welcome') {
+            resolve({
+              ws,
+              welcome: {
+                playerId: String(parsed.playerId),
+                reconnectToken: String(parsed.reconnectToken),
+              },
+              queue,
+              nextMessage,
+            });
+            return;
+          }
+          const waiterIdx = waiters.findIndex((w) => w.pred(parsed));
+          if (waiterIdx >= 0) {
+            const [w] = waiters.splice(waiterIdx, 1);
+            w.resolve(parsed);
+          } else {
+            queue.push(parsed);
+          }
+        });
+      });
+
+    const host = await connectWs();
+    const guest = await connectWs();
+    let reconnectedGuest: Awaited<ReturnType<typeof connectWs>> | null = null;
+
+    try {
+      // Host creates a Co-op room and starts match before guest joins
+      host.ws.send(
+        JSON.stringify({
+          type: 'create_room',
+          callsign: 'HOST_1',
+          mode: 'coop',
+          worldId: 'bastion_courtyard',
+        }),
+      );
+      const createdMsg = await host.nextMessage((m) => m.type === 'room_state');
+      const roomCode = (createdMsg.room as { code: string }).code;
+
+      host.ws.send(JSON.stringify({ type: 'start_match' }));
+      await host.nextMessage((m) => m.type === 'match_started');
+
+      // Late-joining guest receives room_state AND match_started
+      guest.ws.send(
+        JSON.stringify({
+          type: 'join_room',
+          code: roomCode,
+          callsign: 'GUEST_2',
+        }),
+      );
+      const guestStarted = await guest.nextMessage((m) => m.type === 'match_started');
+      assert.equal((guestStarted.room as { code: string }).code, roomCode);
+
+      // Guest temporarily drops socket during started match, reconnects and resumes exact playerId
+      guest.ws.close();
+      await new Promise((r) => setTimeout(r, 40));
+      reconnectedGuest = await connectWs();
+      reconnectedGuest.ws.send(
+        JSON.stringify({
+          type: 'resume_session',
+          reconnectToken: guest.welcome.reconnectToken,
+        }),
+      );
+      const resumed = await reconnectedGuest.nextMessage((m) => m.type === 'session_resumed');
+      assert.equal(resumed.playerId, guest.welcome.playerId);
+      assert.equal((resumed.room as { code: string }).code, roomCode);
+
+      // Host switches to a brand new room -> guest in old room gets room_state with host migrated
+      host.ws.send(
+        JSON.stringify({
+          type: 'create_room',
+          callsign: 'HOST_1',
+          mode: 'pvp',
+          worldId: 'neon_citadel',
+        }),
+      );
+      const migratedState = await reconnectedGuest.nextMessage(
+        (m) => m.type === 'room_state' && (m.room as { code: string }).code === roomCode,
+      );
+      assert.equal((migratedState.room as { hostId: string }).hostId, guest.welcome.playerId);
+    } finally {
+      host.ws.close();
+      guest.ws.close();
+      reconnectedGuest?.ws.close();
+      await gateway.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

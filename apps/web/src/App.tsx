@@ -110,6 +110,7 @@ export default function App() {
   const [showMissionSetup, setShowMissionSetup] = useState(false);
   const [showArenaForge, setShowArenaForge] = useState(false);
   const [showMultiplayer, setShowMultiplayer] = useState(false);
+  const [mpLobbyRoom, setMpLobbyRoom] = useState<LiveRoomState | null>(null);
   const [showLayoutEditor, setShowLayoutEditor] = useState(false);
   const [gauntletChoices, setGauntletChoices] = useState<GauntletCardDef[]>([]);
   const [touchLayout, setTouchLayout] = useState<TouchLayoutConfig>(() => loadTouchLayout());
@@ -219,11 +220,16 @@ export default function App() {
     );
 
     engineRef.current = engine;
+    const unsubMpRoom = engine.getMultiplayerClient().subscribe({
+      onRoomState: (room) => setMpLobbyRoom(room),
+      onSessionExpired: () => setMpLobbyRoom(null),
+    });
     const initTouch =
       initialSettings.touchControlsMode === 'on' ||
       (initialSettings.touchControlsMode === 'auto' && mobile.isTouchCapable);
     engine.setTouchModeActive(initTouch);
     return () => {
+      unsubMpRoom();
       engine.dispose();
       engineRef.current = null;
     };
@@ -429,6 +435,20 @@ export default function App() {
     },
     [touchControlsActive, mobile],
   );
+
+  const handleRestartMatch = useCallback(() => {
+    setShowSettings(false);
+    setShowMissionSetup(false);
+    engineRef.current?.unlockAudio();
+    if (touchControlsActive) {
+      void mobile.enterFullscreenLandscape();
+    }
+    engineRef.current?.restartMultiplayerOrSoloMatch(!touchControlsActive);
+  }, [touchControlsActive, mobile]);
+
+  const handleLeaveMultiplayer = useCallback(() => {
+    engineRef.current?.leaveMultiplayerRoom();
+  }, []);
 
   const handleUnlockAudio = useCallback(() => {
     engineRef.current?.unlockAudio();
@@ -668,6 +688,7 @@ export default function App() {
           prestigeLevel={career.profile.prestigeLevel ?? 0}
           callsign={career.profile.callsign}
           serverCallsign={serverUser?.callsign ?? null}
+          mpLobbyRoom={mpLobbyRoom}
           worldId={matchConfig.worldId}
           modeId={matchConfig.modeId}
           levelNumber={matchConfig.levelNumber}
@@ -689,6 +710,7 @@ export default function App() {
           onOpenMissionSetup={() => setShowMissionSetup(true)}
           onOpenArenaForge={() => setShowArenaForge(true)}
           onOpenMultiplayer={() => setShowMultiplayer(true)}
+          onLeaveMultiplayer={handleLeaveMultiplayer}
           onOpenStore={handleOpenStore}
           onOpenCareer={handleOpenCareer}
           onOpenSettings={() => setShowSettings(true)}
@@ -852,13 +874,14 @@ export default function App() {
         <PauseModal
           cameraMode={settings.cameraMode}
           isFullscreen={mobile.isFullscreen}
+          mpRoom={hud.mpRoom}
           onToggleFullscreen={() => void mobile.toggleFullscreen()}
           onOpenLayoutEditor={() => setShowLayoutEditor(true)}
           onResume={handleResume}
           onOpenStore={handleOpenStore}
           onToggleCameraMode={handleToggleCameraMode}
           onOpenSettings={() => setShowSettings(true)}
-          onRestart={handleStart}
+          onRestart={handleRestartMatch}
           onMainMenu={handleMainMenu}
         />
       )}
@@ -891,7 +914,13 @@ export default function App() {
       {(gameState === 'victory' || gameState === 'defeat') && runStats && (
         <EndScreenModal
           stats={runStats}
-          onPlayAgain={handleStart}
+          mpIsHost={
+            !runStats.mpMode ||
+            (mpLobbyRoom
+              ? mpLobbyRoom.hostId === engineRef.current?.getMultiplayerClient().playerId
+              : (hud.mpRoom?.isHost ?? false))
+          }
+          onPlayAgain={handleRestartMatch}
           onNextLevel={handleNextLevel}
           onOpenStore={handleOpenStore}
           onMainMenu={handleMainMenu}

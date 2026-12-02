@@ -2,6 +2,7 @@ import { getPlayerModelById } from '../data/PlayerModels';
 import { WEAPONS_CATALOG, getWeaponById } from '../data/WeaponsCatalog';
 import { getLevelTier } from '../data/WorldsCatalog';
 import type { InputSnapshot } from '../input/InputManager';
+import type { Vec3Tuple } from '../types/game';
 import { saveProgression } from '../utils/EconomySystem';
 import { evaluateMatchOutcome } from '../utils/GameRules';
 import { drawGauntletCards } from '../utils/GameplayFeaturesLogic';
@@ -119,7 +120,7 @@ export function stepPlayerAndInteractive(
         ctx.vfx.spawnExplosion(pos, radius);
         ctx.audio.playExplosion();
         ctx.player.addTrauma(0.5);
-        ctx.applyRadialExplosion(pos, radius, damage, 'FPV Micro-Drone');
+        ctx.applyRadialExplosion(pos, radius, damage, 'FPV Micro-Drone', 'fpv_drone');
         ctx.showPickupNotice('FPV DRONE DETONATED!');
       });
     }
@@ -250,6 +251,11 @@ export function stepWorldSystemsAndEnemies(
   const { state } = ctx;
   const settings = ctx.getSettings();
   const activeWeaponDef = ctx.weapon.getActiveDefinition();
+
+  const isMp = Boolean(state.activeMpRoom);
+  const isPvp = state.activeMpRoom?.mode === 'pvp';
+  const isCoop = state.activeMpRoom?.mode === 'coop';
+  const isCoopHost = !isMp || (isCoop && state.activeMpRoom?.hostId === ctx.mpClient.playerId);
 
   // Objectives (Domination, Defusal, Extraction, Escort Payload, KOTH, Infected Horde)
   if (state.worldId !== 'target_range') {
@@ -423,31 +429,33 @@ export function stepWorldSystemsAndEnemies(
       ctx.vfx.spawnExplosion(pos, radius);
       ctx.audio.playExplosion();
       ctx.player.addTrauma(0.42);
-      ctx.applyRadialExplosion(pos, radius, damage, 'Carpet Airstrike');
+      ctx.applyRadialExplosion(pos, radius, damage, 'Carpet Airstrike', 'airstrike');
     },
   );
 
-  // AI Friendly Squadmates
-  ctx.squadAllies.update(
-    simDt,
-    ctx.player.position,
-    ctx.player.yaw,
-    state.isDowned,
-    aliveEnemyTargets,
-    (enemyId, dmg, allyCallsign) => {
-      const res = ctx.enemies.damageEnemy(enemyId, dmg, ctx.player.position);
-      if (res.killed) {
-        ctx.handleEnemyKilled(res, false, `${allyCallsign} Assist`, true);
-      }
-    },
-    (deltaProg, allyCallsign) => {
-      if (!state.isDowned) return;
-      state.reviveProgress = clamp(state.reviveProgress + deltaProg, 0, 1);
-      if (state.reviveProgress >= 1) {
-        ctx.completePlayerRevive(`${allyCallsign} REVIVED YOU!`);
-      }
-    },
-  );
+  // AI Friendly Squadmates (solo / offline modes only — disabled in MP PvP & Co-op)
+  if (!isMp) {
+    ctx.squadAllies.update(
+      simDt,
+      ctx.player.position,
+      ctx.player.yaw,
+      state.isDowned,
+      aliveEnemyTargets,
+      (enemyId, dmg, allyCallsign) => {
+        const res = ctx.enemies.damageEnemy(enemyId, dmg, ctx.player.position);
+        if (res.killed) {
+          ctx.handleEnemyKilled(res, false, `${allyCallsign} Assist`, true);
+        }
+      },
+      (deltaProg, allyCallsign) => {
+        if (!state.isDowned) return;
+        state.reviveProgress = clamp(state.reviveProgress + deltaProg, 0, 1);
+        if (state.reviveProgress >= 1) {
+          ctx.completePlayerRevive(`${allyCallsign} REVIVED YOU!`);
+        }
+      },
+    );
+  }
 
   // Tactical Expansion: A-Wall, Breach C4, Dynamic Bounties, 3-Phase Boss Raid, Homing Missiles & Jump Pads
   if (!state.isDowned && inputSnap.deployAWallJustPressed) {
@@ -559,84 +567,128 @@ export function stepWorldSystemsAndEnemies(
       : `[E] OR [.] PLANT BREACH C4 (${ctx.tactical.breachCharges} LEFT)`
     : null;
 
-  state.latestInteractionPrompt = state.isDowned
-    ? state.selfReviveKits > 0
-      ? `[HOLD E] SELF-REVIVE KIT (${state.selfReviveKits} LEFT) · OR WAIT FOR SQUAD`
-      : 'DOWNED — CALL SQUAD [K → REVIVE] TO RESCUE YOU!'
-    : takedownTarget
-      ? `[F] SILENT TAKEDOWN ${takedownTarget.label.toUpperCase()} (+$75 CR)`
-      : (breachPrompt ??
-        nearBountyPrompt ??
-        nwTick.nearbyLootPrompt ??
-        benchPrompt ??
-        ctx.objectives.interactionPrompt ??
-        ctx.interactive.interactionPrompt);
+  let coopReviveTarget: { id: string; callsign: string; position: Vec3Tuple } | null = null;
+  if (isCoop && !state.isDowned && ctx.player.health > 0 && !droneActive) {
+    coopReviveTarget = ctx.remotePlayers.findNearestDownedAlly(ctx.player.position, 3.2);
+    if (coopReviveTarget && inputSnap.interactJustPressed) {
+      ctx.mpClient.sendCoopEvent({ kind: 'revive_player', targetId: coopReviveTarget.id });
+      ctx.audio.playPickup('medkit');
+      ctx.showPickupNotice(`REVIVING ${coopReviveTarget.callsign.toUpperCase()}!`);
+    }
+  }
+
+  state.latestInteractionPrompt =
+    isCoop && ctx.player.health <= 0 && !state.isDowned
+      ? 'INCAPACITATED — REDEPLOYING ON WAVE CLEAR'
+      : state.isDowned
+        ? state.selfReviveKits > 0
+          ? `[HOLD E] SELF-REVIVE KIT (${state.selfReviveKits} LEFT) · OR WAIT FOR SQUAD`
+          : isCoop
+            ? 'DOWNED — TEAMMATES CAN REVIVE YOU [E]!'
+            : 'DOWNED — CALL SQUAD [K → REVIVE] TO RESCUE YOU!'
+        : coopReviveTarget
+          ? `[E] REVIVE ${coopReviveTarget.callsign.toUpperCase()}`
+          : takedownTarget
+            ? `[F] SILENT TAKEDOWN ${takedownTarget.label.toUpperCase()} (+$75 CR)`
+            : (breachPrompt ??
+              nearBountyPrompt ??
+              nwTick.nearbyLootPrompt ??
+              benchPrompt ??
+              ctx.objectives.interactionPrompt ??
+              ctx.interactive.interactionPrompt);
 
   // Enemies & Boss AI (with Dark Pocket Stealth, Riot Shield & A-Wall Blocking)
   const prevCloak = ctx.player.isCloaked;
   if (nwTick.dayCycleHud.inDarkPocket && ctx.player.isCrouching) {
     ctx.player.isCloaked = true;
   }
-  ctx.enemies.update(
-    simDt,
-    realDt,
-    ctx.player,
-    ctx.renderEngine.camera,
-    ctx.physics,
-    ctx.audio,
-    state.worldId !== 'target_range',
-    (from, to) => ctx.throwables.isRayBlockedBySmoke(from, to),
-    (dmg, attackerPos) => {
-      if (
-        ctx.interactive.absorbVehicleDamage(dmg) ||
-        ctx.interactive.isProtectedByEnergyShield(ctx.player.position)
-      ) {
-        return true;
-      }
-      if (attackerPos) {
-        const fwdX = -Math.sin(ctx.player.yaw);
-        const fwdZ = -Math.cos(ctx.player.yaw);
-        if (
-          isBlockedByRiotShield({
-            shieldEquipped: ctx.weapon.isRiotShieldEquipped(),
-            isBracingAds: ctx.weapon.isRiotShieldBracing(),
-            playerPos: { x: ctx.player.position.x, z: ctx.player.position.z },
-            playerForward: { x: fwdX, z: fwdZ },
-            attackerPos: { x: attackerPos.x, z: attackerPos.z },
-          })
-        ) {
-          ctx.audio.playShieldBlock();
-          ctx.player.addTrauma(0.08);
-          return true;
-        }
-        if (
-          ctx.tactical.tryBlockEnemyShotWithAWall(
-            attackerPos,
-            ctx.player.position,
-            dmg,
-            ctx.audio,
-          )
-        ) {
-          return true;
-        }
-      }
-      return false;
-    },
-  );
+  if (!isPvp) {
+    if (isCoop && !isCoopHost) {
+      ctx.enemies.updateRemoteDisplay(realDt, ctx.renderEngine.camera.position);
+      ctx.boss.updateRemoteDisplay(realDt);
+    } else {
+      const coopRemoteTargets = isCoop
+        ? {
+            targets: ctx.remotePlayers.getAliveCoopTargets().map((t) => ({
+              id: t.id,
+              position: t.position,
+              downed: t.downed,
+            })),
+            onDamageRemotePlayer: (playerId: string, damage: number, attackerPos: Vec3Tuple) => {
+              ctx.mpClient.sendCoopEvent({
+                kind: 'player_damage',
+                targetId: playerId,
+                damage,
+                attackerPos,
+              });
+            },
+          }
+        : undefined;
+      ctx.enemies.update(
+        simDt,
+        realDt,
+        ctx.player,
+        ctx.renderEngine.camera,
+        ctx.physics,
+        ctx.audio,
+        state.worldId !== 'target_range',
+        (from, to) => ctx.throwables.isRayBlockedBySmoke(from, to),
+        (dmg, attackerPos) => {
+          if (
+            ctx.interactive.absorbVehicleDamage(dmg) ||
+            ctx.interactive.isProtectedByEnergyShield(ctx.player.position)
+          ) {
+            return true;
+          }
+          if (attackerPos) {
+            const fwdX = -Math.sin(ctx.player.yaw);
+            const fwdZ = -Math.cos(ctx.player.yaw);
+            if (
+              isBlockedByRiotShield({
+                shieldEquipped: ctx.weapon.isRiotShieldEquipped(),
+                isBracingAds: ctx.weapon.isRiotShieldBracing(),
+                playerPos: { x: ctx.player.position.x, z: ctx.player.position.z },
+                playerForward: { x: fwdX, z: fwdZ },
+                attackerPos: { x: attackerPos.x, z: attackerPos.z },
+              })
+            ) {
+              ctx.audio.playShieldBlock();
+              ctx.player.addTrauma(0.08);
+              return true;
+            }
+            if (
+              ctx.tactical.tryBlockEnemyShotWithAWall(
+                attackerPos,
+                ctx.player.position,
+                dmg,
+                ctx.audio,
+              )
+            ) {
+              return true;
+            }
+          }
+          return false;
+        },
+        coopRemoteTargets,
+      );
+
+      ctx.boss.update(
+        simDt,
+        ctx.player,
+        ctx.physics,
+        ctx.vfx,
+        ctx.audio,
+        state.worldId !== 'target_range',
+      );
+    }
+  }
   ctx.player.isCloaked = prevCloak;
 
-  ctx.boss.update(
-    simDt,
-    ctx.player,
-    ctx.physics,
-    ctx.vfx,
-    ctx.audio,
-    state.worldId !== 'target_range',
-  );
-
-  // Last Stand / Self-Revive
-  if (ctx.player.health <= 0 && !state.isDowned && state.worldId !== 'target_range') {
-    const hasAliveAlly = ctx.squadAllies.getHudStatus().some((a) => a.alive);
+  // Last Stand / Self-Revive (disabled in PvP — server owns HP & respawns)
+  if (!isPvp && ctx.player.health <= 0 && !state.isDowned && state.worldId !== 'target_range') {
+    const hasAliveAlly = isCoop
+      ? ctx.remotePlayers.getAliveCoopTargets().some((t) => !t.downed)
+      : ctx.squadAllies.getHudStatus().some((a) => a.alive);
     if (state.selfReviveKits > 0 || hasAliveAlly) {
       state.isDowned = true;
       ctx.player.isDowned = true;
@@ -644,11 +696,15 @@ export function stepWorldSystemsAndEnemies(
       state.bleedoutSec = LAST_STAND_BLEEDOUT_SEC;
       state.reviveProgress = 0;
       ctx.scorestreaks.onPlayerDownedOrResetStreak();
-      ctx.squadAllies.setOrder('revive', ctx.player.position);
+      if (!isMp) {
+        ctx.squadAllies.setOrder('revive', ctx.player.position);
+      }
       ctx.showPickupNotice(
         state.selfReviveKits > 0
           ? 'LAST STAND! HOLD [E] TO SELF-REVIVE OR WAIT FOR SQUAD'
-          : 'LAST STAND! SQUADMATES RUSHING TO REVIVE YOU!',
+          : isCoop
+            ? 'LAST STAND! TEAMMATES CAN REVIVE YOU!'
+            : 'LAST STAND! SQUADMATES RUSHING TO REVIVE YOU!',
       );
     }
   }
@@ -683,14 +739,17 @@ export function stepWorldSystemsAndEnemies(
 
   // Remote multiplayer players & state broadcast
   if (state.activeMpRoom) {
-    ctx.remotePlayers.update(realDt);
+    ctx.remotePlayers.update(realDt, ctx.renderEngine.camera.position);
     ctx.mpClient.sendPlayerStateThrottled({
       position: ctx.player.position,
       yaw: ctx.player.yaw,
       pitch: ctx.player.pitch,
       weaponId: activeWeaponDef.id,
       operatorId: ctx.getProgression().equippedOperatorId,
-      hp: Math.ceil(ctx.player.health),
+      hp: state.isDowned ? 1 : Math.max(0, Math.ceil(ctx.player.health)),
+      armor: Math.max(0, Math.ceil(ctx.player.armor)),
+      crouching: ctx.player.isCrouching || ctx.player.isSliding,
+      downed: state.isDowned,
     });
   }
 
@@ -733,14 +792,21 @@ export function stepWorldSystemsAndEnemies(
     }
   }
 
-  // Survival 5-Wave Escalation
-  if (state.modeId === 'survival' && state.worldId !== 'target_range') {
+  // Survival 5-Wave Escalation (host-only in Co-op MP; disabled in PvP)
+  if (!isPvp && isCoopHost && state.modeId === 'survival' && state.worldId !== 'target_range') {
     if (state.waveIntermissionTimer > 0) {
       state.waveIntermissionTimer -= simDt;
       if (state.waveIntermissionTimer <= 0) {
         state.wave++;
         if (state.wave <= MAX_SURVIVAL_WAVES) {
           ctx.spawnEnemiesForCurrentWave();
+          if (isCoop && (ctx.player.health <= 0 || state.isDowned)) {
+            ctx.completePlayerRevive(
+              'WAVE CLEARED — SQUAD REDEPLOYED!',
+              Math.round(ctx.player.maxHealth * 0.6),
+              Math.round(ctx.player.maxArmor * 0.5),
+            );
+          }
           if (state.wave < MAX_SURVIVAL_WAVES) {
             ctx.showPickupNotice(`WAVE ${state.wave} INBOUND`);
           }
@@ -768,10 +834,58 @@ export function stepWorldSystemsAndEnemies(
     ctx.player.position,
     (type) => ctx.applyPickup(type),
     ctx.audio,
+    isCoop && !isCoopHost
+      ? (pickupId) => {
+          ctx.mpClient.sendCoopEvent({ kind: 'pickup_take', pickupId });
+        }
+      : undefined,
   );
   if (picked) {
     ctx.showPickupNotice(picked.notice);
     ctx.vfx.spawnEnergyRing(picked.position, picked.colorHex);
+  }
+
+  // Co-op Squad Sync & Host-authoritative Win/Loss
+  if (isPvp) {
+    // PvP outcome is authoritative on the WebSocket server (match_ended).
+    return false;
+  }
+
+  if (isCoop) {
+    if (!isCoopHost) {
+      // Non-host waits for Host's coop_match_end broadcast.
+      return false;
+    }
+
+    ctx.mpClient.sendCoopStateThrottled({
+      wave: state.wave,
+      waveIntermissionSec: Math.max(0, state.waveIntermissionTimer),
+      enemies: ctx.enemies.getSyncSnapshot(),
+      boss: ctx.boss.getSyncSnapshot(),
+      unavailablePickupIds: ctx.pickups.getUnavailableIds(),
+      brokenDestructibleIds: ctx.destructibles.getBrokenIds(),
+      explodedBarrelIds: ctx
+        .getBuiltWorld()
+        .explosiveBarrels.filter((b) => b.exploded)
+        .map((b) => b.id),
+    });
+
+    if (state.wave > MAX_SURVIVAL_WAVES) {
+      ctx.mpClient.sendCoopMatchEnd('victory');
+      ctx.finishMatch('victory');
+      return true;
+    }
+
+    const anyHumanActive =
+      state.isDowned ||
+      ctx.player.health > 0 ||
+      ctx.remotePlayers.getAliveCoopTargets().length > 0;
+    if (!anyHumanActive) {
+      ctx.mpClient.sendCoopMatchEnd('defeat');
+      ctx.finishMatch('defeat');
+      return true;
+    }
+    return false;
   }
 
   // Evaluate Victory / Defeat across all 13 modes (with Slow-Motion Final Killcam on Victory)

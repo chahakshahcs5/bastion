@@ -369,6 +369,17 @@ export class DestructibleManager {
     return { broken: false, kind: item.def.kind, position: { ...item.def.position } };
   }
 
+  public findIdsInRadius(center: Vec3Tuple, radius: number): string[] {
+    const ids: string[] = [];
+    for (const item of this.items) {
+      if (item.broken) continue;
+      if (dist3D(center, item.def.position) <= radius + 0.8) {
+        ids.push(item.def.id);
+      }
+    }
+    return ids;
+  }
+
   public damageInRadius(
     center: Vec3Tuple,
     radius: number,
@@ -420,6 +431,23 @@ export class DestructibleManager {
       d.mesh.visible = true;
       spawned++;
       if (spawned >= 10) break;
+    }
+  }
+
+  public getBrokenIds(): string[] {
+    return this.items.filter((it) => it.broken).map((it) => it.def.id);
+  }
+
+  public applyBrokenIds(ids: ReadonlyArray<string>, physics: PhysicsWorld): void {
+    const brokenSet = new Set(ids);
+    for (const item of this.items) {
+      if (brokenSet.has(item.def.id) && !item.broken) {
+        item.broken = true;
+        item.hp = 0;
+        item.mesh.visible = false;
+        physics.removeBoxCollider(item.def.id);
+        this.spawnDebrisBurst(item.def.position, item.def.kind);
+      }
     }
   }
 

@@ -69,6 +69,10 @@ export function MultiplayerLobbyModal({
       onMatchStarted: (startedRoom) => {
         onLaunchMatch(startedRoom);
       },
+      onSessionExpired: () => {
+        setRoom(null);
+        setStatusError('Multiplayer session expired after disconnect');
+      },
       onError: (err) => setStatusError(err),
     });
 
@@ -255,7 +259,19 @@ export function MultiplayerLobbyModal({
                     {myEntry?.ready ? 'Ready ✓' : 'Toggle Ready'}
                   </button>
 
-                  {isHost && (
+                  {room.started && (
+                    <button
+                      type="button"
+                      onClick={() => onLaunchMatch(room)}
+                      data-testid="mp-rejoin-match-btn"
+                      className="flex items-center gap-2 px-5 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-display font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      Rejoin Match
+                    </button>
+                  )}
+
+                  {isHost && !room.started && (
                     <button
                       type="button"
                       onClick={() => client.startMatch()}
@@ -399,6 +415,11 @@ export function MultiplayerLobbyModal({
                               <span className={r.mode === 'pvp' ? 'text-red-400' : 'text-emerald-400'}>
                                 {r.mode.toUpperCase()}
                               </span>
+                              {r.started && (
+                                <span className="ml-2 px-1 py-0.5 bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[9px] uppercase">
+                                  LIVE
+                                </span>
+                              )}
                               <div className="text-[10px] text-zinc-500">
                                 {WORLDS_CATALOG.find((w) => w.id === r.worldId)?.name ?? r.worldId} ·{' '}
                                 {r.playerCount}/{r.maxPlayers}
@@ -409,7 +430,7 @@ export function MultiplayerLobbyModal({
                               onClick={() => client.joinRoom(r.code, callsign, operatorId, weaponId)}
                               className="px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-300 text-[10px] font-bold uppercase cursor-pointer"
                             >
-                              Join
+                              {r.started ? 'Join Live' : 'Join'}
                             </button>
                           </div>
                         ))}

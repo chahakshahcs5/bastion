@@ -1,5 +1,6 @@
 import type { GadgetType, ThrowableType, WeaponCustomization } from './combat.js';
-import type { CameraMode, GameModeId, WeatherType, WorldId } from './world.js';
+import type { PvpStandingsEntry } from './multiplayer.js';
+import type { CameraMode, GameModeId, MultiplayerMode, WeatherType, WorldId } from './world.js';
 
 export type CrosshairStyle = 'cross' | 'dot' | 'circle' | 'tpost';
 export type ScopeReticleTheme = 'amber' | 'emerald' | 'crimson' | 'cyan';
@@ -197,6 +198,8 @@ export interface RunStats {
   weaponStats: WeaponMatchStat[];
   mutatorMultiplier: number;
   prestigeBonusPct: number;
+  mpMode?: MultiplayerMode;
+  mpStandings?: PvpStandingsEntry[];
 }
 
 export interface CareerProfile {

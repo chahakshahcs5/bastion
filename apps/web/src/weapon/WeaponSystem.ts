@@ -75,8 +75,26 @@ export interface TacticalWeaponCallbacks {
     dir: Vec3Tuple,
     maxDist: number,
   ) => { id: string; point: Vec3Tuple; distance: number } | null;
+  raycastPvpTarget?: (
+    origin: Vec3Tuple,
+    dir: Vec3Tuple,
+    maxDist: number,
+  ) => {
+    targetId: string;
+    distance: number;
+    isHeadshot: boolean;
+    point: Vec3Tuple;
+    normal: Vec3Tuple;
+  } | null;
   evaluateAWallAmp?: (origin: Vec3Tuple, end: Vec3Tuple) => { amped: boolean; mult: number };
   lockTargets?: Array<{ id: string; pos: Vec3Tuple; label: string }>;
+}
+
+export interface PvpShotHitRecord {
+  targetId: string;
+  distance: number;
+  isHeadshot: boolean;
+  isMelee: boolean;
 }
 
 export interface ShotOutcome {
@@ -103,6 +121,8 @@ export interface ShotOutcome {
   reloadJustCompleted: boolean;
   isSuppressedShot: boolean;
   shotDir: Vec3Tuple | null;
+  lastShotEndPoint: Vec3Tuple | null;
+  pvpHits: PvpShotHitRecord[];
   overclockElement: OverclockElement;
   altFireNotice: string | null;
   underbarrelGrenadeFired: boolean;
@@ -760,6 +780,8 @@ export class WeaponSystem {
       reloadJustCompleted: false,
       isSuppressedShot: false,
       shotDir: null,
+      lastShotEndPoint: null,
+      pvpHits: [],
       overclockElement: activeOc.element,
       altFireNotice: null,
       underbarrelGrenadeFired: false,
@@ -815,13 +837,25 @@ export class WeaponSystem {
       outcome.shotDir = dirTuple;
 
       const meleeRange = 2.85;
-      const bossHit = raycastBoss?.(originTuple, dirTuple, meleeRange) ?? null;
-      const enemyHit = raycastEnemies(originTuple, dirTuple, meleeRange);
-      const destrHit = raycastDestructibles?.(originTuple, dirTuple, meleeRange) ?? null;
+      const worldMeleeHit = physics.castWorldRay(originTuple, dirTuple, meleeRange);
+      const effectiveMeleeRange = worldMeleeHit ? worldMeleeHit.distance : meleeRange;
+      const bossHit = raycastBoss?.(originTuple, dirTuple, effectiveMeleeRange) ?? null;
+      const enemyHit = raycastEnemies(originTuple, dirTuple, effectiveMeleeRange);
+      const pvpMeleeHit =
+        tacticalCallbacks?.raycastPvpTarget?.(originTuple, dirTuple, effectiveMeleeRange) ?? null;
+      const destrHit = raycastDestructibles?.(originTuple, dirTuple, effectiveMeleeRange) ?? null;
 
       if (bossHit) {
         outcome.meleeHitBoss = true;
         vfx.spawnImpactBurst(bossHit.point, bossHit.normal, 'headshot');
+      } else if (pvpMeleeHit && (!enemyHit || pvpMeleeHit.distance <= enemyHit.distance)) {
+        outcome.pvpHits.push({
+          targetId: pvpMeleeHit.targetId,
+          distance: pvpMeleeHit.distance,
+          isHeadshot: pvpMeleeHit.isHeadshot,
+          isMelee: true,
+        });
+        vfx.spawnImpactBurst(pvpMeleeHit.point, pvpMeleeHit.normal, 'headshot');
       } else if (enemyHit) {
         outcome.meleeHitEnemyId = enemyHit.enemyId;
         vfx.spawnImpactBurst(enemyHit.point, enemyHit.normal, 'headshot');
@@ -1011,6 +1045,7 @@ export class WeaponSystem {
           def,
           player,
           camera,
+          physics,
           audio,
           vfx,
           raycastEnemies,
@@ -1314,6 +1349,7 @@ export class WeaponSystem {
     def: WeaponDefinition,
     player: PlayerController,
     camera: THREE.PerspectiveCamera,
+    physics: PhysicsWorld,
     audio: AudioEngine,
     vfx: VfxManager,
     raycastEnemies: (origin: Vec3Tuple, dir: Vec3Tuple, maxDist: number) => EnemyHitCheckResult | null,
@@ -1347,19 +1383,32 @@ export class WeaponSystem {
     }
 
     const range = isKatana ? 5.5 : 4.6;
+    const worldHit = physics.castWorldRay(originTuple, dirTuple, range);
+    const effRange = worldHit ? worldHit.distance : range;
     const quadMult = (player.quadDamageTimer > 0 ? 2.0 : 1.0) * this.gauntletDamageMult;
     const dmg = Math.round(def.damage * quadMult);
 
-    const bossHit = raycastBoss?.(originTuple, dirTuple, range) ?? null;
-    const enemyHit = raycastEnemies(originTuple, dirTuple, range);
-    const genHit = tacticalCallbacks?.raycastGenerators?.(originTuple, dirTuple, range) ?? null;
-    const destrHit = raycastDestructibles?.(originTuple, dirTuple, range) ?? null;
+    const bossHit = raycastBoss?.(originTuple, dirTuple, effRange) ?? null;
+    const enemyHit = raycastEnemies(originTuple, dirTuple, effRange);
+    const pvpHit = tacticalCallbacks?.raycastPvpTarget?.(originTuple, dirTuple, effRange) ?? null;
+    const genHit = tacticalCallbacks?.raycastGenerators?.(originTuple, dirTuple, effRange) ?? null;
+    const destrHit = raycastDestructibles?.(originTuple, dirTuple, effRange) ?? null;
 
     if (bossHit) {
       this.shotsHitTotal++;
       outcome.hitBossDamage = dmg;
       outcome.hitBossHeadshot = isKatana;
       vfx.spawnImpactBurst(bossHit.point, bossHit.normal, 'headshot', 'energy');
+    } else if (pvpHit && (!enemyHit || pvpHit.distance <= enemyHit.distance)) {
+      this.shotsHitTotal++;
+      outcome.pvpHits.push({
+        targetId: pvpHit.targetId,
+        distance: pvpHit.distance,
+        isHeadshot: pvpHit.isHeadshot,
+        isMelee: false,
+      });
+      outcome.lastShotEndPoint = pvpHit.point;
+      vfx.spawnImpactBurst(pvpHit.point, pvpHit.normal, 'headshot', isKatana ? 'energy' : 'standard');
     } else if (enemyHit) {
       this.shotsHitTotal++;
       outcome.hitEnemyId = enemyHit.enemyId;
@@ -1557,12 +1606,22 @@ export class WeaponSystem {
         }
       }
 
-      // Check destructibles, shootable floodlights, Raid Shield Generators, Boss & regular enemies
+      // Check destructibles, shootable floodlights, Raid Shield Generators, Boss, PvP targets & regular enemies
       const destrHit = raycastDestructibles?.(originTuple, dirTuple, closestDist + 0.12) ?? null;
       const floodlightHit = raycastFloodlights?.(originTuple, dirTuple, closestDist) ?? null;
       const generatorHit = tacticalCallbacks?.raycastGenerators?.(originTuple, dirTuple, closestDist) ?? null;
       const bossHit = raycastBoss?.(originTuple, dirTuple, closestDist) ?? null;
       const enemyHit = raycastEnemies(originTuple, dirTuple, closestDist);
+      const rawPvpHit = tacticalCallbacks?.raycastPvpTarget?.(originTuple, dirTuple, closestDist) ?? null;
+      // In TPS mode, prevent hitting targets standing behind the player's torso between camera and player
+      const pvpHit =
+        rawPvpHit &&
+        (cameraMode !== 'tps' ||
+          (rawPvpHit.point.x - player.position.x) * dirTuple.x +
+            (rawPvpHit.point.z - player.position.z) * dirTuple.z >=
+            -0.35)
+          ? rawPvpHit
+          : null;
 
       const ocState = this.getActiveOverclockState();
       const baseQuadMult =
@@ -1603,6 +1662,24 @@ export class WeaponSystem {
           bossHit.point,
           bossHit.normal,
           bossHit.isHeadshot ? 'headshot' : 'enemy',
+          weaponStyle,
+        );
+      } else if (pvpHit && (!enemyHit || pvpHit.distance <= enemyHit.distance) && (!destrHit || pvpHit.distance <= destrHit.distance)) {
+        endPoint = new THREE.Vector3(pvpHit.point.x, pvpHit.point.y, pvpHit.point.z);
+        if (!anyEnemyHit) {
+          anyEnemyHit = true;
+          this.shotsHitTotal++;
+        }
+        outcome.pvpHits.push({
+          targetId: pvpHit.targetId,
+          distance: pvpHit.distance,
+          isHeadshot: pvpHit.isHeadshot,
+          isMelee: false,
+        });
+        vfx.spawnImpactBurst(
+          pvpHit.point,
+          pvpHit.normal,
+          pvpHit.isHeadshot ? 'headshot' : 'enemy',
           weaponStyle,
         );
       } else if (enemyHit && enemyHit.distance <= closestDist) {
@@ -1736,6 +1813,9 @@ export class WeaponSystem {
       } else {
         endPoint = this._rayOrigin.clone().addScaledVector(dirVec, 95);
         evalAmp({ x: endPoint.x, y: endPoint.y, z: endPoint.z });
+      }
+      if (p === 0) {
+        outcome.lastShotEndPoint = { x: endPoint.x, y: endPoint.y, z: endPoint.z };
       }
 
       // Spawn class-distinct tracer & vapor/energy beam trails

@@ -1,8 +1,10 @@
 import type { CameraMode } from '../types/game';
+import type { HudSnapshot } from '../types/hud';
 
 interface PauseModalProps {
   cameraMode: CameraMode;
   isFullscreen: boolean;
+  mpRoom?: HudSnapshot['mpRoom'];
   onToggleFullscreen: () => void;
   onOpenLayoutEditor: () => void;
   onResume: () => void;
@@ -16,6 +18,7 @@ interface PauseModalProps {
 export function PauseModal({
   cameraMode,
   isFullscreen,
+  mpRoom,
   onToggleFullscreen,
   onOpenLayoutEditor,
   onResume,
@@ -25,6 +28,9 @@ export function PauseModal({
   onRestart,
   onMainMenu,
 }: PauseModalProps) {
+  const inMp = Boolean(mpRoom?.roomCode);
+  const canRestart = !inMp || Boolean(mpRoom?.isHost);
+
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-black/72 modal-backdrop"
@@ -36,9 +42,15 @@ export function PauseModal({
           <h2 className="font-display text-xl lg:text-2xl font-bold uppercase tracking-wider text-zinc-100 leading-none">
             Paused
           </h2>
-          <p className="font-mono text-[11px] text-zinc-400 mt-1 modal-hide-short">
-            Press P, Esc, Start, or tap Resume to continue
-          </p>
+          {inMp && mpRoom ? (
+            <p className="font-mono text-[10px] text-sky-300 mt-1 uppercase">
+              Live {mpRoom.mode.toUpperCase()} Room {mpRoom.roomCode} · {mpRoom.playerCount}P (match continues live)
+            </p>
+          ) : (
+            <p className="font-mono text-[11px] text-zinc-400 mt-1 modal-hide-short">
+              Press P, Esc, Start, or tap Resume to continue
+            </p>
+          )}
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 modal-scroll-area modal-compact-body">
@@ -89,17 +101,22 @@ export function PauseModal({
             </button>
             <button
               type="button"
+              disabled={!canRestart}
               onClick={onRestart}
-              className="w-full py-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 cursor-pointer"
+              className={`w-full py-2.5 border font-bold ${
+                canRestart
+                  ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700 cursor-pointer'
+                  : 'bg-zinc-950 text-zinc-600 border-zinc-800 cursor-not-allowed'
+              }`}
             >
-              Restart Match
+              {inMp ? (canRestart ? 'Restart Room Match' : 'Host Only: Restart') : 'Restart Match'}
             </button>
             <button
               type="button"
               onClick={onMainMenu}
               className="w-full py-2.5 sm:col-span-2 lg:col-span-1 bg-zinc-950 hover:bg-zinc-900 text-zinc-400 border border-zinc-800 cursor-pointer"
             >
-              Main Menu
+              {inMp ? 'Leave Room & Menu' : 'Main Menu'}
             </button>
           </div>
           <div className="mt-4 pt-3 border-t border-zinc-800/80 font-mono text-[10px] text-zinc-400 leading-relaxed text-center normal-case">

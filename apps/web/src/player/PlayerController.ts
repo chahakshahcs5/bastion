@@ -285,6 +285,28 @@ export class PlayerController {
     return this.health <= 0;
   }
 
+  public syncAuthoritativeHit(
+    nextHp: number,
+    nextArmor: number,
+    damageApplied: number,
+    attackerPos: Vec3Tuple,
+    audio: AudioEngine,
+  ): void {
+    this.timeSinceDamage = 0;
+    this.health = Math.max(0, Math.min(this.maxHealth, nextHp));
+    this.armor = Math.max(0, Math.min(this.maxArmor, nextArmor));
+    this.damageTakenTotal += Math.max(0, damageApplied);
+    this.damageFlash = clamp(this.damageFlash + 0.65, 0, 1);
+    this.addTrauma(0.45);
+    audio.playPlayerHurt();
+
+    const dx = attackerPos.x - this.position.x;
+    const dz = attackerPos.z - this.position.z;
+    const worldAngleToAttacker = Math.atan2(dx, -dz);
+    this.damageDirectionAngle = worldAngleToAttacker + this.yaw;
+    this.damageDirTimer = 1.1;
+  }
+
   public heal(amount: number): boolean {
     if (this.health >= this.maxHealth || this.health <= 0) return false;
     this.health = Math.min(this.maxHealth, this.health + amount);

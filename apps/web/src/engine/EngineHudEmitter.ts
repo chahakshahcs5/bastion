@@ -21,7 +21,7 @@ export function collectEngineRadarBlips(ctx: EngineContext): RadarBlip[] {
     ...ctx.scorestreaks.getRadarBlips(),
     ...ctx.nextWave.getRadarBlips(),
     ...ctx.tactical.getRadarBlips(),
-    ...ctx.remotePlayers.getRadarBlips(),
+    ...ctx.remotePlayers.getRadarBlips(ctx.player.position, uavActive),
   ];
   const bossBlip = ctx.boss.getRadarBlip();
   if (bossBlip && !hideEnemiesFog) blips.push(bossBlip);
@@ -70,9 +70,21 @@ export function buildHudSnapshot(ctx: EngineContext): HudSnapshot {
           connected: ctx.mpClient.isConnected(),
           roomCode: state.activeMpRoom.code,
           mode: state.activeMpRoom.mode,
+          isHost: state.activeMpRoom.hostId === ctx.mpClient.playerId,
           playerCount: state.activeMpRoom.players.length,
+          targetPvpKills: state.activeMpRoom.targetPvpKills ?? 10,
           pvpKills: self?.kills ?? 0,
           pvpDeaths: self?.deaths ?? 0,
+          players: state.activeMpRoom.players.map((p) => ({
+            id: p.id,
+            callsign: p.callsign,
+            hp: p.hp,
+            maxHp: p.maxHp ?? 100,
+            alive: p.alive,
+            downed: Boolean(p.downed),
+            kills: p.kills,
+            deaths: p.deaths,
+          })),
         };
       })()
     : undefined;
